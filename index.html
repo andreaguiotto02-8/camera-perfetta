@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e13">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Camera Perfetta">
+  <title>Camera Perfetta</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icona.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icona-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <span class="logo">Camera Perfetta</span><span class="v num" id="versione"></span>
+  <nav id="menuPc"></nav>
+  <button class="imp" id="apriImpostazioni" aria-label="Impostazioni">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+  </button>
+</header>
+<main>
+  <div id="avvisi"></div>
+
+  <!-- DOV'E' -->
+  <section class="pagina attiva" id="p-dove">
+    <input type="text" id="cerca" placeholder="Cerca un oggetto o una zona (anche dettato)" autocomplete="off">
+    <div id="elenco"></div>
+  </section>
+
+  <!-- FOTO -->
+  <section class="pagina" id="p-foto">
+    <p class="sotto">Una parte della camera alla volta. La foto non viene salvata.</p>
+    <label class="btn pri grande" for="foto" style="width:100%">Scatta o scegli una foto</label>
+    <input type="file" id="foto" accept="image/*" capture="environment">
+    <img id="anteprima" alt="Foto della camera">
+    <div id="esitoFoto"></div>
+  </section>
+
+  <!-- VOCE -->
+  <section class="pagina" id="p-voce">
+    <p class="sotto">Scrivi o detta dove hai messo qualcosa.</p>
+    <textarea id="testoVoce" placeholder="Es. Ho messo il caricabatterie nel cassetto"></textarea>
+    <div class="azioni-pagina">
+      <button class="pri grande" id="capisci">Aggiorna la memoria</button>
+      <label class="btn" for="audio">Manda un vocale</label>
+    </div>
+    <input type="file" id="audio" accept="audio/*" capture>
+    <p class="nota">Cambia solo la zona dell'oggetto. Se il vocale non parte, usa il microfono della tastiera.</p>
+    <div id="esitoVoce"></div>
+  </section>
+
+  <!-- PIANO -->
+  <section class="pagina" id="p-piano">
+    <div id="pianoVuoto">
+      <p class="sotto">Un piano passo passo per sistemare la camera. Non ti dice mai di buttare: decidi sempre tu.</p>
+      <input type="text" id="obiettivo" placeholder="Cosa vuoi ottenere? (facoltativo)">
+      <div class="azioni-pagina"><button class="pri grande" id="faiPiano">Prepara il piano</button></div>
+    </div>
+    <div id="pianoVista"></div>
+  </section>
+
+  <!-- STORICO -->
+  <section class="pagina" id="p-storico">
+    <div id="eventi"></div>
+    <h2>Copia di sicurezza</h2>
+    <div id="statoCopia" class="nota"></div>
+    <div class="az">
+      <button class="pri" id="scaricaCopia">Scarica una copia</button>
+      <button id="condividiCopia" hidden>Condividi la copia</button>
+      <label class="btn" for="fileCopia">Rimetti da una copia</label>
+    </div>
+    <input type="file" id="fileCopia" accept=".json,application/json">
+    <p class="nota">"Rimetti" aggiunge solo quello che manca: non cancella mai niente. Va bene anche la copia fatta con la vecchia versione sul computer.</p>
+    <div id="esitoCopia"></div>
+  </section>
+</main>
+
+<nav class="barra" id="menuTel" aria-label="Menu"></nav>
+
+<datalist id="zoneNote"></datalist>
+
+<!-- Impostazioni -->
+<div class="velo" id="impostazioni" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="titoloImp">
+    <h2 id="titoloImp">Impostazioni</h2>
+    <div class="corpo">
+      <h3>Chiave di Gemini</h3>
+      <p class="nota" id="statoChiave"></p>
+      <div class="riga-chiave">
+        <input type="password" id="campoChiave" placeholder="Incolla qui la chiave" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="az">
+        <button class="pri" id="salvaChiave">Salva e prova</button>
+        <button class="ko" id="togliChiave">Togli la chiave</button>
+      </div>
+      <div id="esitoChiave"></div>
+      <p class="nota">La chiave resta solo su questo telefono: non va mai su internet tranne che a Gemini, per leggere le foto e i messaggi.</p>
+      <h3>App</h3>
+      <div class="az">
+        <button id="installa" hidden>Installa sul telefono</button>
+        <button id="vediNovita">Novità</button>
+      </div>
+      <p class="nota" id="statoMemoria"></p>
+    </div>
+    <button class="pri grande" id="chiudiImpostazioni">Fatto</button>
+  </div>
+</div>
+
+<!-- Novita' -->
+<div class="velo" id="novita" hidden>
+  <div class="card" role="dialog" aria-modal="true">
+    <h2>Novità <span class="mu num" id="novitaVersione"></span></h2>
+    <ul id="elencoNovita"></ul>
+    <button class="pri grande" id="okNovita">Ok, ho capito</button>
+  </div>
+</div>
+
+<script src="logica.js"></script>
+<script src="dati.js"></script>
+<script src="gemini.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
