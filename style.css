@@ -1,0 +1,117 @@
+/* ===== Stile comune delle app di Otto (design.css v1, 01/12/2026) ===== */
+:root{
+  --bg:#0b0e13; --pan2:#10141b; --track:#0d1117; --top:#0e1218; --pan:#141922; --hover:#1a212d;
+  --sel:#1d2430; --pop:#1c2330; --btn:#222a37; --pill:#2a3140; --neutro:#444c5a; --line:#262d3a;
+  --tx:#eef1f6; --mu:#8f9aae; --on-ac:#ffffff;
+  --ac:#ff5a1f; --ok:#2ecc71; --ko:#ff4d4d; --bl:#4aa3ff; --ye:#ffc233;
+  --ok-bg:#12391f; --ok-line:#1f6b3b; --ok-tx:#8be0a8;
+  --ko-bg:#3d1717; --ko-line:#7a2a2a; --ko-tx:#ffb4b4;
+  --ac-bg:#2b1a10; --ac-bg2:#3b2410; --al-bg:#3a1010; --al:#e5332a;
+  --r-xs:4px; --r-s:8px; --r-m:10px; --r-l:12px; --r-xl:14px; --r-xxl:20px; --r-pill:99px;
+  --velo:rgba(0,0,0,.8); --sh-pop:0 10px 40px #000a;
+  --font:system-ui,"Segoe UI",Arial,sans-serif; --fs-pc:clamp(15px,1.15vw,22px); --fs-tel:16px; --lh:1.4;
+  --tap:48px; --tap-pri:52px; --barra-h:64px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;overflow-x:hidden}
+body{background:var(--bg);color:var(--tx);font:var(--fs-pc)/var(--lh) var(--font)}
+@media (max-width:900px){body{font-size:var(--fs-tel)}}
+.mu{color:var(--mu)}
+.num{font-variant-numeric:tabular-nums}
+.logo{font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.cg{color:var(--mu);font-size:.85em;text-transform:uppercase;letter-spacing:.06em;margin:.8em 0 .2em}
+
+.card{background:var(--pan);border:1px solid var(--line);border-radius:var(--r-xl);padding:.8em 1em;margin-bottom:.7em}
+.card h2{margin:0 0 .4em;font-size:1.05em}
+
+button,.btn{font:inherit;color:var(--tx);background:var(--btn);border:1px solid var(--line);border-radius:var(--r-m);padding:.45em .9em;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+button.pri,.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--on-ac);font-weight:700}
+button.ok{background:var(--ok-bg);border-color:var(--ok-line)}
+button.ko{background:var(--ko-bg);border-color:var(--ko-line)}
+button.grande,.btn.grande{padding:1em 1.4em;font-size:1.1em}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-within{outline:2px solid var(--ac);outline-offset:2px}
+@media (max-width:900px){button,.btn{min-height:var(--tap);display:inline-flex;align-items:center;justify-content:center}button.pri,.btn.pri{min-height:var(--tap-pri)}}
+
+input,select,textarea{font:inherit;color:var(--tx);background:var(--pan2);border:1px solid var(--line);border-radius:var(--r-s);padding:.45em .6em;min-width:0}
+@media (max-width:900px){input[type=text],select{min-height:var(--tap)}}
+
+.pill{display:inline-block;padding:.15em .7em;border-radius:var(--r-pill);font-size:.8em;background:var(--pill);color:var(--tx)}
+.pill.on{background:var(--ok-bg);color:var(--ok)}
+
+/* barra in alto (PC) */
+header.top{display:flex;gap:.6em;align-items:center;padding:.4em .8em;background:var(--top);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header.top nav{display:flex;gap:.3em;margin:0 auto}
+header.top nav button{border:0;background:transparent;color:var(--mu);border-radius:var(--r-s);padding:.4em .9em}
+header.top nav button.act{background:var(--ac);color:var(--on-ac)}
+header.top .v{color:var(--mu);font-size:.8em}
+
+/* barra in basso (telefono) */
+nav.barra{display:none;position:fixed;left:0;right:0;bottom:0;z-index:5;gap:2px;
+  background:color-mix(in srgb,var(--top) 88%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  border-top:1px solid var(--line);
+  padding:6px max(10px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+nav.barra .tab{flex:1;min-width:0;position:relative;min-height:56px;border:0;background:transparent;border-radius:var(--r-m);padding:0;
+  color:var(--mu);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.barra .tab svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.barra .tab[aria-current="page"]{color:var(--ac)}
+nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
+@media (max-width:900px){header.top nav{display:none} header.top{position:static} nav.barra{display:flex} main{padding-bottom:90px!important}}
+
+/* avvisi */
+.banner{background:var(--ac-bg);border:1px solid var(--ac);border-radius:var(--r-m);padding:.5em .8em;margin:.7em 0}
+.banner.ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok-tx)}
+
+/* Novita' */
+.velo{position:fixed;inset:0;background:var(--velo);z-index:50;display:flex;align-items:center;justify-content:center}
+.velo[hidden]{display:none}
+.velo .card{max-width:34em;margin:1em;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--sh-pop);background:var(--pop)}
+.velo ul{overflow-y:auto;flex:1 1 auto;min-height:0;margin:8px 0;padding-left:1.2em;list-style:disc}
+.velo li{margin:.5em 0;font-size:1.1em;background:none;border:0;padding:0;border-radius:0}
+.velo .pri{flex:0 0 auto}
+
+.prog{height:6px;background:var(--track);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;margin:6px 0 12px}
+.prog>i{display:block;height:100%;background:var(--ac)}
+
+/* pagina */
+main{max-width:640px;margin:0 auto;padding:12px 16px 28px}
+.pagina{display:none}.pagina.attiva{display:block}
+.pagina h2{font-size:1.05em;margin:1em 0 .4em}
+h3{font-size:.85em;margin:1em 0 .3em;color:var(--mu);text-transform:uppercase;letter-spacing:.06em}
+.nota{color:var(--mu);font-size:.88em;margin:.5em 0}
+.sotto{color:var(--mu);margin:0 0 .7em}
+input[type=file]{display:none}
+input[type=text],textarea{width:100%}
+textarea{min-height:90px}
+#anteprima{display:none;width:100%;margin:.7em 0 0;border-radius:var(--r-xl);border:1px solid var(--line)}
+ul.l{list-style:none;padding:0;margin:0}
+ul.l>li{background:var(--pan);border:1px solid var(--line);border-radius:var(--r-xl);padding:.7em 1em;margin-bottom:.5em}
+li.tocca{cursor:pointer}
+.oggetto{font-weight:700}
+.posizione{color:var(--tx)}
+.info,.quando{color:var(--mu);font-size:.82em;margin-top:2px}
+.etichetta{display:inline-block;font-size:.75em;padding:.1em .6em;border-radius:var(--r-pill);margin-left:.5em;vertical-align:middle;background:var(--pill)}
+.e-nuovo{background:var(--ok-bg);color:var(--ok-tx)} .e-spostato{background:var(--ac-bg2);color:var(--tx)} .e-uguale{background:var(--pill);color:var(--mu)}
+label.scelta{display:flex;gap:10px;align-items:flex-start}
+label.scelta input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--ac)}
+.dettagli{margin-top:.6em;border-top:1px solid var(--line);padding-top:.6em;display:flex;flex-direction:column;gap:.4em}
+.dettagli .az{display:flex;gap:.4em;flex-wrap:wrap}
+.passo{border-left:4px solid var(--ok)}
+.passo.fatto{opacity:.6}
+.passo.saltato{opacity:.5;border-left-color:var(--neutro)}
+.passo.decidi{border-left-color:var(--ye)}
+.passo .n{font-weight:800;color:var(--ac);margin-right:.4em}
+.az{display:flex;gap:.5em;flex-wrap:wrap;margin-top:.5em}
+.azioni-pagina{display:flex;flex-direction:column;gap:.5em;margin-top:.7em}
+
+/* ===== aggiunte per l'app installabile ===== */
+header.top .imp{margin-left:auto;min-height:40px;padding:.3em .6em;background:transparent;border:0;color:var(--mu)}
+header.top .imp svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.banner button{margin-top:.4em}
+.banner .az{margin-top:.4em}
+.velo .card{overflow-y:auto}
+.velo .corpo{overflow-y:auto;flex:1 1 auto;min-height:0}
+.riga-chiave{display:flex;gap:.4em;margin:.4em 0}
+.zona-info{color:var(--mu);font-size:.85em}
+.evento .zona{color:var(--tx)}
