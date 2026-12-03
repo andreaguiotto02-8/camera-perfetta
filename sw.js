@@ -1,11 +1,11 @@
 'use strict';
 // Rende l'app utilizzabile anche senza rete. Cambiare VERSIONE a ogni aggiornamento dei file (come in app.js).
-const VERSIONE = 'camera-perfetta-v1.0.0';
+const VERSIONE = 'camera-perfetta-v1.0.1';
 const FILE = ['./', './index.html', './style.css', './logica.js', './dati.js', './gemini.js', './app.js',
   './manifest.webmanifest', './icona.svg', './icona-192.png', './icona-512.png', './icona-maschera-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
