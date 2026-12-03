@@ -14,6 +14,7 @@
     LIMITE: 'Gemini ha ricevuto troppe richieste. Aspetta un minuto e riprova.',
     RIFIUTATA: 'Gemini non ha accettato quello che ho mandato. Riprova (per i vocali: usa il microfono della tastiera).',
     RETE: 'Non riesco a parlare con Gemini. Controlla che il telefono sia collegato a internet.',
+    OCCUPATO: 'Gemini in questo momento è occupato. Riprova tra un minuto.',
     VUOTA: 'Gemini non ha risposto niente. Riprova tra poco.'
   };
 
@@ -27,7 +28,7 @@
     return e;
   }
 
-  async function chiedi(parti, schema) {
+  async function chiedi(parti, schema, giaRiprovato) {
     const k = chiave();
     if (!k) throw errore('CHIAVE_MANCANTE');
     const corpo = { contents: [{ parts: parti }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema } };
@@ -47,6 +48,11 @@
       if (r.status === 429) throw errore('LIMITE');
       if (r.status === 401 || r.status === 403 || (r.status === 400 && /API key|API_KEY/i.test(testo))) throw errore('CHIAVE_NON_VALIDA');
       if (r.status === 400) throw errore('RIFIUTATA');
+      if (r.status >= 500) { // guasto momentaneo di Gemini: un solo nuovo tentativo
+        if (giaRiprovato) throw errore('OCCUPATO');
+        await new Promise(ok => setTimeout(ok, 2000));
+        return chiedi(parti, schema, true);
+      }
       throw errore('RETE');
     }
     let j;
