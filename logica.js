@@ -29,6 +29,14 @@
     return t.trim();
   }
 
+  // Ricerca di "Dov'e'?": vale anche la domanda dettata ("dove sono le chiavi?").
+  const PAROLE_VUOTE = new Set(('dov dove è sono sta stanno si trova trovo finito finita finiti finite ho messo messa messi messe ' +
+    'il lo la i gli le l un uno una mio mia miei mie').split(' '));
+  function cerca(oggetti, domanda) {
+    const parole = String(domanda || '').toLowerCase().split(/[\s'’.,;:!?"«»]+/).filter(p => p && !PAROLE_VUOTE.has(p));
+    return oggetti.filter(o => { const t = (o.nome + ' ' + o.zona).toLowerCase(); return parole.every(p => t.includes(p)); });
+  }
+
   // Zona "come la dice Otto": senza "sul / nel / in" e senza articolo.
   // "sulla scrivania" -> "scrivania", "nel primo cassetto" -> "primo cassetto". "sotto il letto" resta com'e'.
   function pulisciZona(z) {
@@ -187,7 +195,7 @@
     return out;
   }
 
-  const CP = { PAROLE_DA_DECIDERE, ZONA_VUOTA, adesso, nuovoId, normalizza, pulisciZona, zonaCanonica, calcolaStato, nuovoEvento,
+  const CP = { PAROLE_DA_DECIDERE, ZONA_VUOTA, adesso, nuovoId, normalizza, cerca, pulisciZona, zonaCanonica, calcolaStato, nuovoEvento,
     trovaOggetto, ricorda, togli, mancantiDaCopia, pulisciOggetti, costruisciPiano, capisciFraseSemplice };
   if (typeof module !== 'undefined' && module.exports) module.exports = CP; else g.CP = CP;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
