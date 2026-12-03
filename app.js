@@ -1,10 +1,16 @@
 'use strict';
 // Camera Perfetta (app installabile). Tutto sta sul telefono: memoria, storico, piano.
 // Le foto e i vocali vanno solo a Gemini e non vengono salvati.
-const VERSIONE = '1.0.0';
+const VERSIONE = '1.0.1';
 window.CP_VERSIONE = VERSIONE;
 
 const NOVITA = [
+  { ver: '1.0.1', voci: [
+    'In «Dov\'è?» puoi dettare la domanda intera: «dove sono le chiavi?».',
+    'La copia di sicurezza si scarica con un tocco dall\'avviso, e in Storico sta in cima.',
+    'Se Gemini è occupato, l\'app riprova da sola e te lo dice chiaramente.',
+    'Un doppio tocco sui passi del Riordino non conta più due volte.'
+  ] },
   { ver: '1.0.0', voci: [
     'Ora Camera Perfetta si installa sul telefono con la sua icona, come le altre app.',
     'Il computer di casa non serve più: funziona dove vuoi tu, anche fuori casa.',
@@ -111,7 +117,7 @@ function mostraAvvisi() {
   const c = copiaDaFare();
   if (c) {
     const b = el('div', 'banner', c + ' ');
-    const k = el('button', 'pri', 'Vai alle copie'); k.onclick = () => apri('storico');
+    const k = el('button', 'pri', 'Scarica la copia'); k.onclick = () => { apri('storico'); $('scaricaCopia').click(); };
     if (!$('p-storico').classList.contains('attiva')) { b.append(el('br'), k); box.appendChild(b); }
   }
   if (!inApp() && !sessionStorage.getItem('cp-no-installa') && $('p-dove').classList.contains('attiva')) {
@@ -154,8 +160,7 @@ function mostraMemoria() {
     m.append(el('br'), vai); box.appendChild(m);
     return;
   }
-  const q = norm($('cerca').value);
-  const trovati = presenti.filter(o => !q || norm(o.nome + ' ' + o.zona).includes(q));
+  const trovati = CP.cerca(presenti, $('cerca').value);
   if (trovati.length === 0) { messaggio(box, 'Non trovo "' + $('cerca').value + '". Prova un\'altra parola.'); return; }
   const zone = new Map();
   for (const o of trovati) {
@@ -313,7 +318,7 @@ async function interpreta(dati) {
       r = await Gemini.capisciMessaggio(dati.testo, dati.audio, dati.tipo, memoria);
     } catch (e) {
       // Senza Gemini (chiave o rete mancanti) le frasi semplici le capisco da solo: Otto controlla prima di salvare.
-      const semplici = dati.testo && (e.codice === 'CHIAVE_MANCANTE' || e.codice === 'RETE') ? CP.capisciFraseSemplice(dati.testo, memoria) : [];
+      const semplici = dati.testo && ['CHIAVE_MANCANTE', 'RETE', 'OCCUPATO'].includes(e.codice) ? CP.capisciFraseSemplice(dati.testo, memoria) : [];
       if (!semplici.length) throw e;
       mostraProposte(box, CP.pulisciOggetti(semplici, zoneNote()), 'scritto', () => { $('testoVoce').value = ''; });
       box.prepend(el('p', 'nota', 'Gemini non è raggiungibile: ho capito la frase da solo. Controlla bene prima di premere Ricorda.'));
@@ -385,8 +390,11 @@ function mostraPiano(p) {
   };
   v.appendChild(nuovo);
 }
+let passoInCorso = false; // un doppio tocco non deve scrivere due volte nello storico
 async function segnaPasso(s, stato, esitoBox) {
+  if (passoInCorso) return;
   if (stato === 'fatto' && s.decidi && !confirm('Confermi che questa scelta l\'hai fatta tu?')) return;
+  passoInCorso = true;
   try {
     let esito = null;
     if (stato === 'fatto' && s.stato !== 'fatto' && (s.spostamenti || []).length) {
@@ -405,6 +413,7 @@ async function segnaPasso(s, stato, esitoBox) {
       messaggio(box, 'Ho aggiornato la memoria: ' + (esito.spostati + esito.nuovi + esito.corretti) + ' oggetti hanno una zona nuova.', true);
     }
   } catch (e) { messaggio(esitoBox, e.message); }
+  finally { passoInCorso = false; }
 }
 
 // ---------- STORICO E COPIE
@@ -539,7 +548,12 @@ $('versione').textContent = 'v' + VERSIONE;
   $('statoMemoria').dataset.testo = stabile
     ? 'La memoria dell\'app è protetta: il telefono non la cancella da solo.'
     : 'Ogni tanto scarica una copia dello Storico (nella pagina Storico): è la tua sicurezza.';
-  try { if (localStorage.getItem('cp-novita') !== VERSIONE) mostraNovita(); } catch (e) {}
+  // Alla primissima apertura (appena installata, memoria vuota) le Novità non compaiono.
+  try {
+    const vista = localStorage.getItem('cp-novita');
+    if (!vista && !Gemini.chiave() && !(await Dati.eventi()).length) localStorage.setItem('cp-novita', VERSIONE);
+    else if (vista !== VERSIONE) mostraNovita();
+  } catch (e) {}
   const inizio = location.hash.slice(1);
   apri(['dove', 'foto', 'voce', 'piano', 'storico'].includes(inizio) ? inizio : 'dove');
 })();
