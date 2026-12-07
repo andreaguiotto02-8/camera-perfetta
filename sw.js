@@ -1,7 +1,7 @@
 'use strict';
 // Rende l'app utilizzabile anche senza rete. Cambiare VERSIONE a ogni aggiornamento dei file (come in app.js).
-const VERSIONE = 'camera-perfetta-v1.0.1';
-const FILE = ['./', './index.html', './style.css', './logica.js', './dati.js', './gemini.js', './app.js',
+const VERSIONE = 'camera-perfetta-v1.2.0';
+const FILE = ['./', './index.html', './style.css', './logica.js', './mobili.js', './stanza.js', './guardaroba.js', './stanza-esempio.json', './dati.js', './gemini.js', './app.js',
   './manifest.webmanifest', './icona.svg', './icona-192.png', './icona-512.png', './icona-maschera-512.png'];
 
 self.addEventListener('install', e => {
