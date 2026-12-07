@@ -18,6 +18,9 @@
 <header class="top">
   <span class="logo">Camera Perfetta</span><span class="v num" id="versione"></span>
   <nav id="menuPc"></nav>
+  <button class="imp" id="apriStorico" data-pag="storico" aria-label="Storico e copia di sicurezza">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>
+  </button>
   <button class="imp" id="apriImpostazioni" aria-label="Impostazioni">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
   </button>
@@ -29,6 +32,35 @@
   <section class="pagina attiva" id="p-dove">
     <input type="text" id="cerca" placeholder="Cerca un oggetto o una zona (anche dettato)" autocomplete="off">
     <div id="elenco"></div>
+  </section>
+
+  <!-- GUARDAROBA -->
+  <section class="pagina" id="p-guardaroba">
+    <div id="gSchede" class="gschede"></div>
+    <div id="gPersi"></div>
+    <div id="gIntro"></div>
+    <div class="gfiltri">
+      <input type="text" id="gCerca" placeholder="Cerca per nome" autocomplete="off">
+      <select id="gTipo" aria-label="Filtra per tipo"></select>
+    </div>
+    <div id="gAzioni" class="az gazioni"></div>
+    <div id="gElenco"></div>
+    <details class="det">
+      <summary>Copia di sicurezza</summary>
+      <p class="nota">La copia contiene tutta l'app, vestiti e foto compresi. «Rimetti» aggiunge solo quello che manca.</p>
+      <div class="az"><button id="gScarica">Scarica una copia</button><button id="gRimetti">Rimetti da una copia</button></div>
+    </details>
+    <div id="gAvviso" class="gavviso" role="status" hidden></div>
+    <button class="pri fab" id="gNuovo">+ Nuovo vestito</button>
+    <div id="gBlocco" class="gblocco" hidden></div>
+  </section>
+
+  <!-- STANZA (pianta dall'alto, mobili, cosa c'e' dentro) -->
+  <section class="pagina" id="p-stanza">
+    <div id="testaStanza"></div>
+    <div id="pianta"></div>
+    <div id="schedaMobile"></div>
+    <div id="altroStanza"></div>
   </section>
 
   <!-- FOTO -->
@@ -84,6 +116,35 @@
 
 <datalist id="zoneNote"></datalist>
 
+<!-- Nuovo vestito / modifica -->
+<div class="velo" id="gScheda" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="gfTitolo">
+    <h2 id="gfTitolo">Nuovo vestito</h2>
+    <div class="corpo" id="gfCorpo">
+      <div class="gdue">
+        <label class="btn" for="gfFotocamera">Scatta foto</label>
+        <label class="btn" for="gfGalleria">Dalla galleria</label>
+      </div>
+      <input type="file" id="gfFotocamera" accept="image/*" capture="environment">
+      <input type="file" id="gfGalleria" accept="image/*">
+      <img id="gfAnteprima" alt="Foto del vestito" hidden>
+      <p class="nota" id="gfEsito" role="status"></p>
+      <input type="text" id="gfNome" placeholder="Nome (es. felpa nera)" autocomplete="off" maxlength="60">
+      <h3>Tipo</h3>
+      <div id="gfTipi" class="chips"></div>
+      <h3>Dov'è</h3>
+      <div id="gfPosti" class="seg posti"></div>
+      <details id="gfStoria" class="det"><summary>Dove è stato</summary><div id="gfRighe"></div></details>
+      <button class="ko" id="gfTogli">Togli dal guardaroba</button>
+    </div>
+    <button class="pri grande" id="gfSalva">Salva</button>
+    <div class="gdue">
+      <button id="gfAltro">Salva e un altro</button>
+      <button id="gfChiudi">Chiudi</button>
+    </div>
+  </div>
+</div>
+
 <!-- Impostazioni -->
 <div class="velo" id="impostazioni" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="titoloImp">
@@ -121,8 +182,11 @@
 </div>
 
 <script src="logica.js"></script>
+<script src="mobili.js"></script>
 <script src="dati.js"></script>
 <script src="gemini.js"></script>
 <script src="app.js"></script>
+<script src="stanza.js"></script>
+<script src="guardaroba.js"></script>
 </body>
 </html>
