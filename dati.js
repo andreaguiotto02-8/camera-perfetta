@@ -13,16 +13,29 @@
   function apri() {
     if (dbPronto) return dbPronto;
     dbPronto = new Promise((ok, ko) => {
-      const r = indexedDB.open(NOME_DB, 1);
+      const r = indexedDB.open(NOME_DB, 3);
       r.onupgradeneeded = () => {
+        // Versione 1 (oggetti, piano, copie) e versione 2 (pianta e mobili): chi aveva gia' la 1 conserva tutto, si aggiunge solo "layout".
         const db = r.result;
-        const ev = db.createObjectStore('eventi', { autoIncrement: true });
-        ev.createIndex('id', 'id', { unique: true });
-        db.createObjectStore('piano');            // chiave 'corrente'
-        db.createObjectStore('pianiVecchi', { autoIncrement: true });
-        db.createObjectStore('copie', { keyPath: 'giorno' });
+        if (!db.objectStoreNames.contains('eventi')) {
+          const ev = db.createObjectStore('eventi', { autoIncrement: true });
+          ev.createIndex('id', 'id', { unique: true });
+        }
+        if (!db.objectStoreNames.contains('piano')) db.createObjectStore('piano');            // chiave 'corrente'
+        if (!db.objectStoreNames.contains('pianiVecchi')) db.createObjectStore('pianiVecchi', { autoIncrement: true });
+        if (!db.objectStoreNames.contains('copie')) db.createObjectStore('copie', { keyPath: 'giorno' });
+        if (!db.objectStoreNames.contains('layout')) {
+          const ly = db.createObjectStore('layout', { autoIncrement: true });
+          ly.createIndex('id', 'id', { unique: true });
+        }
+        // Versione 3 (guardaroba): si aggiungono solo due contenitori nuovi, il resto non si tocca.
+        if (!db.objectStoreNames.contains('guardaroba')) {
+          const gr = db.createObjectStore('guardaroba', { autoIncrement: true });
+          gr.createIndex('id', 'id', { unique: true });
+        }
+        if (!db.objectStoreNames.contains('fotoVestiti')) db.createObjectStore('fotoVestiti', { keyPath: 'id' });
       };
-      r.onsuccess = () => ok(r.result);
+      r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); dbPronto = null; }; ok(r.result); };
       r.onerror = () => { dbPronto = null; ko(new Error("Non riesco ad aprire la memoria del telefono. Chiudi e riapri l'app.")); };
     });
     return dbPronto;
@@ -34,6 +47,34 @@
   async function eventi() {
     const db = await apri();
     return richiesta(db.transaction('eventi').objectStore('eventi').getAll());
+  }
+
+  // Pianta e mobili: anche questi sono eventi, si aggiungono soltanto.
+  async function layout() {
+    const db = await apri();
+    return richiesta(db.transaction('layout').objectStore('layout').getAll());
+  }
+
+  // Guardaroba: righe che si aggiungono soltanto; le foto stanno a parte.
+  async function vestiti() {
+    const db = await apri();
+    return richiesta(db.transaction('guardaroba').objectStore('guardaroba').getAll());
+  }
+  async function fotoVestiti() {
+    const db = await apri();
+    return richiesta(db.transaction('fotoVestiti').objectStore('fotoVestiti').getAll());
+  }
+  async function aggiungiVestiti(lista, foto) {
+    lista = (lista || []).filter(Boolean);
+    foto = foto || [];
+    if (!lista.length && !foto.length) return 0;
+    await copiaDelGiorno();
+    const db = await apri();
+    const t = db.transaction(['guardaroba', 'fotoVestiti'], 'readwrite');
+    for (const e of lista) t.objectStore('guardaroba').add(e);
+    for (const f of foto) t.objectStore('fotoVestiti').add(f);
+    await fineTransazione(t);
+    return lista.length;
   }
 
   async function leggiPiano() {
@@ -48,9 +89,12 @@
 
   function oggi() { return CP.adesso().slice(0, 10); }
 
-  async function copiaCompleta() {
-    return { app: 'camera-perfetta', versione: g.CP_VERSIONE || '', creata: CP.adesso(),
-      eventi: await eventi(), piano: await leggiPiano(), pianiVecchi: await pianiVecchi() };
+  // conFoto: le foto dei vestiti entrano nella copia che si scarica, non in quella di ogni giorno (peserebbe).
+  async function copiaCompleta(conFoto) {
+    const c = { app: 'camera-perfetta', versione: g.CP_VERSIONE || '', creata: CP.adesso(),
+      eventi: await eventi(), layout: await layout(), guardaroba: await vestiti(), piano: await leggiPiano(), pianiVecchi: await pianiVecchi() };
+    if (conFoto) c.fotoVestiti = await fotoVestiti();
+    return c;
   }
 
   // Copia intera del giorno, fatta prima della prima modifica di oggi (una al giorno, mai cancellata).
@@ -60,7 +104,7 @@
     const c = await richiesta(db.transaction('copie').objectStore('copie').get(giorno));
     if (c) return;
     const ev = await eventi();
-    if (!ev.length) return;
+    if (!ev.length && !(await layout()).length && !(await vestiti()).length) return;
     const copia = await copiaCompleta(); // prima si prepara la copia, poi si apre la scrittura
     const t = db.transaction('copie', 'readwrite');
     t.objectStore('copie').add({ giorno, creata: CP.adesso(), copia });
@@ -75,6 +119,19 @@
     const db = await apri();
     const t = db.transaction('eventi', 'readwrite');
     const s = t.objectStore('eventi');
+    for (const e of lista) s.add(e);
+    await fineTransazione(t);
+    return lista.length;
+  }
+
+  // UNICA via per scrivere nella pianta: aggiunge eventi in coda, tutti insieme o nessuno.
+  async function aggiungiLayout(lista) {
+    lista = (lista || []).filter(Boolean);
+    if (!lista.length) return 0;
+    await copiaDelGiorno();
+    const db = await apri();
+    const t = db.transaction('layout', 'readwrite');
+    const s = t.objectStore('layout');
     for (const e of lista) s.add(e);
     await fineTransazione(t);
     return lista.length;
@@ -111,6 +168,6 @@
   const ultimaCopiaScaricata = () => { try { return localStorage.getItem(LS_COPIA) || ''; } catch (e) { return ''; } };
   const segnaCopiaScaricata = () => { try { localStorage.setItem(LS_COPIA, CP.adesso()); } catch (e) {} };
 
-  g.Dati = { eventi, leggiPiano, pianiVecchi, copiaCompleta, aggiungiEventi, salvaPiano, aggiornaPiano, numeroCopieGiorno,
+  g.Dati = { vestiti, fotoVestiti, aggiungiVestiti, eventi, layout, aggiungiLayout, leggiPiano, pianiVecchi, copiaCompleta, aggiungiEventi, salvaPiano, aggiornaPiano, numeroCopieGiorno,
     chiediMemoriaStabile, ultimaCopiaScaricata, segnaCopiaScaricata };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
