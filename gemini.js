@@ -143,11 +143,52 @@ Non fare passi inutili: se un oggetto e' gia' in una buona zona, non nominarlo. 
     return chiedi([{ text: ISTR_PIANO + '\nObiettivo di Otto: ' + ob + '\nOggetti:\n' + elencoNoto(stato) }], schema);
   }
 
+  const ISTR_CONTENUTO =
+`Guarda questa foto: mostra l'interno (o il piano) di un mobile della camera di Otto: un cassetto, un'anta aperta o un ripiano.
+Elenca gli oggetti che vedi davvero. Per ognuno scrivi solo "nome": il nome in italiano semplice, senza articolo (es. "caricabatterie", "quaderno blu", "cuffie").
+Non inventare oggetti che non si vedono; se ci sono tanti oggetti uguali scrivili una volta sola (es. "calzini").
+Se la foto e' illeggibile o non mostra l'interno di un mobile, restituisci un elenco vuoto.
+LINEA ROSSA: non suggerire MAI di buttare, regalare, vendere o eliminare niente, nemmeno cose che sembrano inutili o rotte: descrivi soltanto cosa c'e'. La scelta e' solo di Otto.`;
+
+  const ISTR_CONTENUTO_VOCE =
+`Otto ti dice (a voce o per scritto) cosa c'e' dentro una parte di un mobile della sua camera (un cassetto, un'anta, un ripiano).
+Estrai ogni oggetto citato. Per ognuno scrivi solo "nome": nome semplice in italiano, senza articolo.
+"trascrizione": quello che Otto ha detto, parola per parola (se ricevi un testo, ricopialo).
+Non inventare nulla. Non suggerire mai di buttare, regalare, vendere o eliminare oggetti.`;
+
+  const SCHEMA_CONTENUTO = { type: 'OBJECT', properties: { trascrizione: { type: 'STRING' }, oggetti: { type: 'ARRAY', items: { type: 'OBJECT', properties: { nome: { type: 'STRING' } }, required: ['nome'] } } }, required: ['oggetti'] };
+
+  // Foto dell'interno di un mobile: restituisce solo nomi (nessuna zona, nessuno stato: tieni/sposta/butta sono scelte di Otto).
+  async function contenutoDaFoto(base64, tipo, mobile, parte) {
+    const dove = 'Mobile: ' + mobile + (parte ? ', parte: ' + parte : '') + '.';
+    const r = await chiedi([{ text: ISTR_CONTENUTO + '\n' + dove }, { inline_data: { mime_type: tipo || 'image/jpeg', data: base64 } }], SCHEMA_CONTENUTO);
+    return (r.oggetti || []).map(o => ({ nome: o && o.nome })).filter(o => o.nome);
+  }
+
+  async function contenutoDaMessaggio(testo, audio, tipoAudio, mobile, parte) {
+    const dove = 'Mobile: ' + mobile + (parte ? ', parte: ' + parte : '') + '.';
+    const parti = audio
+      ? [{ text: ISTR_CONTENUTO_VOCE + '\n' + dove + '\nAscolta il messaggio vocale di Otto.' }, { inline_data: { mime_type: tipoAudio || 'audio/mp4', data: audio } }]
+      : [{ text: ISTR_CONTENUTO_VOCE + '\n' + dove + '\nTesto di Otto: "' + testo + '"' }];
+    const r = await chiedi(parti, SCHEMA_CONTENUTO);
+    return { trascrizione: String(r.trascrizione || ''), oggetti: (r.oggetti || []).map(o => ({ nome: o && o.nome })).filter(o => o.nome) };
+  }
+
+  // Foto di un vestito: propone nome e tipo (Otto li puo' sempre cambiare).
+  async function vestitoDaFoto(base64, tipi) {
+    const schema = { type: 'OBJECT', properties: { nome: { type: 'STRING' }, tipo: { type: 'STRING', enum: tipi } }, required: ['nome', 'tipo'] };
+    const istr = 'Guarda la foto di un capo di abbigliamento. "nome": nome breve in italiano con il colore, senza articolo ' +
+      '(es. "felpa grigia con cappuccio"). "tipo": scegli dall\'elenco. Se nella foto non c\'e\' un capo di abbigliamento scrivi nome vuoto e tipo "Altro". Descrivi soltanto, nessun consiglio.';
+    const r = await chiedi([{ text: istr }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }], schema);
+    const nome = String(r.nome || '').trim().slice(0, 60);
+    return { nome: nome ? nome[0].toUpperCase() + nome.slice(1) : '', tipo: nome && tipi.includes(r.tipo) ? r.tipo : '' };
+  }
+
   // Prova veloce della chiave (usata dalle Impostazioni).
   async function provaChiave() {
     const r = await chiedi([{ text: 'Rispondi con ok=true.' }], { type: 'OBJECT', properties: { ok: { type: 'BOOLEAN' } }, required: ['ok'] });
     return !!r;
   }
 
-  g.Gemini = { chiave, salvaChiave, togliChiave, analizzaFoto, capisciMessaggio, preparaPiano, provaChiave, MESSAGGI };
+  g.Gemini = { chiave, salvaChiave, togliChiave, analizzaFoto, capisciMessaggio, preparaPiano, contenutoDaFoto, contenutoDaMessaggio, vestitoDaFoto, provaChiave, MESSAGGI };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
