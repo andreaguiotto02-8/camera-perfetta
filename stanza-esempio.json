@@ -1,0 +1,31 @@
+{
+  "_nota": "DATI DI ESEMPIO con misure INVENTATE (in centimetri). Non sono scritti nel codice: si cambiano qui oppure, meglio, direttamente nell'app (Stanza > tocca un mobile > Misure e posto). Le misure vere si inseriscono a Natale senza perdere nulla.",
+  "versione": 1,
+  "unita": "cm",
+  "stanza": { "nome": "Camera", "larghezza": 400, "lunghezza": 350, "altezza": 270 },
+  "passoSpostamento": 10,
+  "passoGriglia": 5,
+  "modelli": [
+    { "id": "letto", "nome": "Letto", "larghezza": 90, "profondita": 200, "altezza": 45,
+      "parti": [ { "nome": "sotto il letto", "tipo": "ripiano" }, { "nome": "sopra", "tipo": "ripiano" } ] },
+    { "id": "armadio", "nome": "Armadio", "larghezza": 180, "profondita": 60, "altezza": 220,
+      "parti": [ { "nome": "anta sinistra", "tipo": "anta" }, { "nome": "anta destra", "tipo": "anta" },
+                 { "nome": "ripiano alto", "tipo": "ripiano" }, { "nome": "cassetto 1", "tipo": "cassetto" } ] },
+    { "id": "scrivania", "nome": "Scrivania", "larghezza": 140, "profondita": 70, "altezza": 75,
+      "parti": [ { "nome": "piano", "tipo": "ripiano" }, { "nome": "cassetto 1", "tipo": "cassetto" }, { "nome": "cassetto 2", "tipo": "cassetto" } ] },
+    { "id": "comodino", "nome": "Comodino", "larghezza": 45, "profondita": 40, "altezza": 50,
+      "parti": [ { "nome": "piano", "tipo": "ripiano" }, { "nome": "cassetto", "tipo": "cassetto" } ] },
+    { "id": "cassettiera", "nome": "Cassettiera", "larghezza": 80, "profondita": 45, "altezza": 100,
+      "parti": [ { "nome": "cassetto 1", "tipo": "cassetto" }, { "nome": "cassetto 2", "tipo": "cassetto" }, { "nome": "cassetto 3", "tipo": "cassetto" } ] },
+    { "id": "libreria", "nome": "Libreria", "larghezza": 80, "profondita": 30, "altezza": 180,
+      "parti": [ { "nome": "ripiano 1", "tipo": "ripiano" }, { "nome": "ripiano 2", "tipo": "ripiano" }, { "nome": "ripiano 3", "tipo": "ripiano" } ] },
+    { "id": "altro", "nome": "Mobile", "larghezza": 60, "profondita": 40, "altezza": 80,
+      "parti": [ { "nome": "ripiano 1", "tipo": "ripiano" } ] }
+  ],
+  "mobili": [
+    { "modello": "letto", "x": 105, "y": 115 },
+    { "modello": "armadio", "x": 270, "y": 35 },
+    { "modello": "scrivania", "x": 325, "y": 250, "rot": 90 },
+    { "modello": "comodino", "x": 30, "y": 25 }
+  ]
+}
