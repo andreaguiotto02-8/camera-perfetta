@@ -70,21 +70,43 @@
     for (const e of ord) {
       const id = String(e.oggetto || '');
       if (!id) continue;
-      if (!mappa.has(id)) mappa.set(id, { id, nome: '', zona: '', presente: true, aggiornato: '', fonte: '', spostamenti: 0, dal: String(e.quando || '') });
+      if (!mappa.has(id)) mappa.set(id, { id, nome: '', zona: '', presente: true, aggiornato: '', fonte: '', spostamenti: 0, dal: String(e.quando || ''),
+        mobile: '', parte: '', stato: '', dest: null, confermatoButta: '' });
       const o = mappa.get(id);
       if (e.nome) o.nome = String(e.nome);
+      if (e.tipo === 'stato') { // cambia solo "tieni / sposta / butta": non muove niente e non rimette in elenco
+        applicaStato(o, e);
+        o.aggiornato = String(e.quando || '');
+        continue;
+      }
       if (e.zona) o.zona = String(e.zona);
       o.presente = e.tipo !== 'tolto';
       if (e.tipo === 'spostato') o.spostamenti++;
+      if (e.tipo === 'nuovo' || e.tipo === 'spostato' || e.tipo === 'corretto') { o.mobile = String(e.mobile || ''); o.parte = String(e.parte || ''); }
+      if (e.stato !== undefined) applicaStato(o, e);
       o.aggiornato = String(e.quando || '');
       o.fonte = String(e.fonte || '');
     }
     return Array.from(mappa.values());
   }
 
-  function nuovoEvento(tipo, idOggetto, nome, zona, fonte, nota, ora) {
-    return { id: nuovoId(), quando: ora || adesso(), tipo: String(tipo), oggetto: String(idOggetto), nome: String(nome),
+  // LINEA ROSSA: "butta" conta SOLO se l'evento porta il segno della conferma di Otto. Senza, e' come se non ci fosse.
+  function applicaStato(o, e) {
+    const s = String(e.stato || '');
+    if (s === 'butta') {
+      if (!e.confermato) return;
+      o.stato = 'butta'; o.confermatoButta = String(e.confermato); o.dest = null;
+    } else if (s === 'tieni') { o.stato = 'tieni'; o.confermatoButta = ''; o.dest = null; }
+    else if (s === 'sposta') { o.stato = 'sposta'; o.confermatoButta = ''; o.dest = e.dest ? Object.assign({}, e.dest) : null; }
+    else if (s === '') { o.stato = ''; o.confermatoButta = ''; o.dest = null; }
+  }
+
+  // Campi in piu' (mobile, parte, stato...) per gli eventi che li usano.
+  function nuovoEvento(tipo, idOggetto, nome, zona, fonte, nota, ora, extra) {
+    const e = { id: nuovoId(), quando: ora || adesso(), tipo: String(tipo), oggetto: String(idOggetto), nome: String(nome),
       posizione: '', zona: String(zona || ''), fonte: String(fonte || ''), nota: String(nota || '') };
+    if (extra) for (const k of Object.keys(extra)) if (extra[k] !== undefined) e[k] = extra[k];
+    return e;
   }
 
   function trovaOggetto(stato, nome) {
@@ -114,7 +136,8 @@
         if (o.presente && stessaZona && stessoNome) { esito.uguali++; continue; }
         const tipo = (o.presente && stessaZona) ? 'corretto' : 'spostato';
         esito[tipo === 'corretto' ? 'corretti' : 'spostati']++;
-        nuovi.push(nuovoEvento(tipo, o.id, nome, zona, fonte, nota, ora));
+        // una correzione di nome o altro (stessa zona) non toglie l'oggetto dal suo mobile
+        nuovi.push(nuovoEvento(tipo, o.id, nome, zona, fonte, nota, ora, tipo === 'corretto' && o.mobile ? { mobile: o.mobile, parte: o.parte || '' } : null));
         o.nome = nome; o.zona = zona; o.presente = true;
       } else {
         if (!zona) zona = ZONA_VUOTA;
@@ -145,8 +168,15 @@
       const id = String(e.id);
       if (presenti.has(id) || visti.has(id)) continue;
       visti.add(id);
-      out.push({ id, quando: String(e.quando || ''), tipo: String(e.tipo), oggetto: String(e.oggetto), nome: String(e.nome || ''),
-        posizione: String(e.posizione || ''), zona: String(e.zona || ''), fonte: String(e.fonte || ''), nota: String(e.nota || '') });
+      const r = { id, quando: String(e.quando || ''), tipo: String(e.tipo), oggetto: String(e.oggetto), nome: String(e.nome || ''),
+        posizione: String(e.posizione || ''), zona: String(e.zona || ''), fonte: String(e.fonte || ''), nota: String(e.nota || '') };
+      // campi dei mobili e di tieni/sposta/butta: si copiano tali e quali, senza inventare nulla
+      if (e.mobile) r.mobile = String(e.mobile);
+      if (e.parte) r.parte = String(e.parte);
+      if (e.stato !== undefined) r.stato = String(e.stato);
+      if (e.dest && typeof e.dest === 'object') r.dest = { mobile: String(e.dest.mobile || ''), parte: String(e.dest.parte || ''), testo: String(e.dest.testo || '') };
+      if (e.confermato) r.confermato = String(e.confermato);
+      out.push(r);
     }
     return out;
   }
