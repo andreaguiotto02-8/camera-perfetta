@@ -1,37 +1,28 @@
 'use strict';
 // Camera Perfetta (app installabile). Tutto sta sul telefono: memoria, storico, piano.
 // Le foto e i vocali vanno solo a Gemini e non vengono salvati.
-const VERSIONE = '1.2.0';
+const VERSIONE = '2.0.0';
 window.CP_VERSIONE = VERSIONE;
 
 const NOVITA = [
+  { ver: '2.0.0', voci: [
+    'L\'app è rifatta come le altre. In basso: Home, Guardaroba, Stanza, Altro.',
+    'In Home scrivi cosa cerchi e tocca «Cerca» (prima era «Dov\'è?»).',
+    '«Ho spostato», «Fai una foto» e «Metti in ordine» (il Riordino) sono tessere in Home.',
+    'Storico, Impostazioni e «Installa sul telefono» sono in Altro.',
+    'La prima volta 3 schede ti spiegano tutto. Le rivedi da Altro › Come funziona.',
+    'Ogni salvataggio dice «Salvato» e ha «Annulla». Lo storico non si cancella.',
+    'Dove non c\'è niente, l\'app dice cosa fare e dà il tasto.',
+    'Le Novità non saltano fuori da sole: le segnala un pallino su Altro.'
+  ] },
   { ver: '1.2.0', voci: [
-    'Nuovo «Guardaroba»: i tuoi vestiti in tre gruppi, Nell\'armadio, A lavare, Non so dove sia. Un tocco sulla riga per cambiare.',
-    '«+ Nuovo vestito»: foto (se vuoi), tipo e Salva. Con la chiave di Gemini il nome te lo propone lui.',
-    '«Seleziona» sposta tanti vestiti insieme; in A lavare c\'è «Tutto lavato».',
-    'C\'è anche la pagina «Stanza»: la camera vista dall\'alto, con cosa c\'è in ogni mobile. Niente si segna «butta» senza il tuo sì.',
-    'Lo Storico si apre dall\'orologio in alto. La copia di sicurezza contiene anche vestiti e foto.'
-  ] },
-  { ver: '1.1.0', voci: [
-    'Nuova pagina «Stanza»: la camera vista dall\'alto, con i mobili come rettangoli. Trascinali per spostarli, «Ruota» e le misure si cambiano con pochi tocchi.',
-    'Tocca un mobile e vedi cosa c\'è in ogni cassetto, anta o ripiano. Aggiungi cose scrivendo, a voce o con una foto: Gemini propone la lista e tu confermi.',
-    'Per ogni cosa: Tieni, Sposta (con il nuovo posto) o Butta. «Butta» si segna solo dopo il tuo sì e non cancella niente: resta tutto nello storico.',
-    'I mobili di esempio hanno misure inventate (bordo tratteggiato): correggile con quelle vere, senza perdere niente.',
-    'Mobili e contenuto stanno sul telefono, nella copia di sicurezza e si scaricano per fare il modello 3D della stanza.'
-  ] },
-  { ver: '1.0.1', voci: [
-    'In «Dov\'è?» puoi dettare la domanda intera: «dove sono le chiavi?».',
-    'La copia di sicurezza si scarica con un tocco dall\'avviso, e in Storico sta in cima.',
-    'Se Gemini è occupato, l\'app riprova da sola e te lo dice chiaramente.',
-    'Un doppio tocco sui passi del Riordino non conta più due volte.'
+    'Nuovo Guardaroba: armadio, a lavare, non so dove.',
+    'Nuova pagina Stanza: la camera vista dall\'alto, con cosa c\'è nei mobili.',
+    'La copia di sicurezza contiene anche vestiti e foto.'
   ] },
   { ver: '1.0.0', voci: [
-    'Ora Camera Perfetta si installa sul telefono con la sua icona, come le altre app.',
-    'Il computer di casa non serve più: funziona dove vuoi tu, anche fuori casa.',
-    'La chiave di Gemini la incolli una volta sola nelle Impostazioni (l\'ingranaggio in alto) e resta solo sul telefono.',
-    'Ogni oggetto ha solo una zona semplice: «scrivania», «cassetto», «letto». Se scrivi «ho messo il caricabatterie nel cassetto» cambia solo la zona.',
-    'Foto, Ho spostato, Riordino, Storico e Dov\'è? funzionano come prima. Per portare qui quello che avevi sul computer: Storico → Rimetti da una copia.',
-    'La copia dello Storico si scarica o si condivide dal telefono; l\'app ti ricorda quando è ora di farla.'
+    'Camera Perfetta si installa sul telefono, con la sua icona.',
+    'La chiave di Gemini si incolla una volta sola.'
   ] }
 ];
 
@@ -52,6 +43,14 @@ function el(tag, classe, testo) {
 function messaggio(dove, testo, bene) {
   dove.innerHTML = '';
   dove.appendChild(el('div', 'banner' + (bene ? ' ok' : ''), testo));
+}
+// Stato vuoto del modello comune: una frase che dice perche', cosa fare adesso, un tasto che lo fa.
+function statoVuoto(dove, icona, frase, tasto, azione, secondario) {
+  dove.innerHTML = '';
+  const c = el('div', 'stato-vuoto');
+  c.append(el('div', 'ico', icona), el('p', '', frase));
+  const b = el('button', secondario ? '' : 'pri', tasto); b.dataset.t = 'vuoto-' + norm(tasto).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
+  b.onclick = azione; c.appendChild(b); dove.appendChild(c);
 }
 const norm = CP.normalizza;
 function data(q) {
@@ -80,48 +79,144 @@ async function ricarica() {
 }
 // Se la chiave manca apre le Impostazioni; restituisce il messaggio da mostrare.
 function messaggioErrore(e) {
-  if (e && (e.codice === 'CHIAVE_MANCANTE' || e.codice === 'CHIAVE_NON_VALIDA')) apriImpostazioni();
+  Misura.errore((e && (e.codice || e.name)) || 'altro');
+  if (e && (e.codice === 'CHIAVE_MANCANTE' || e.codice === 'CHIAVE_NON_VALIDA')) {
+    apri('impostazioni'); // dice cosa manca e dove incollarla
+    messaggio($('esitoChiave'), e.codice === 'CHIAVE_MANCANTE' ? 'Per leggere le foto serve la chiave di Gemini. Incollala qui e tocca «Salva e prova».' : e.message);
+  }
   return (e && e.message) || 'Qualcosa è andato storto. Riprova.';
 }
 
-// ---------- menu (in alto sul PC, in basso sul telefono)
+// ---------- conferma con «Annulla» (una riga, 5 secondi) - un solo avviso alla volta
+let timerToast = null;
+const Avviso = {
+  mostra(testo, annulla) {
+    const t = $('toast');
+    $('toastTesto').textContent = testo;
+    $('toastAnnulla').hidden = !annulla;
+    t.hidden = false;
+    t._annulla = annulla || null;
+    clearTimeout(timerToast);
+    timerToast = setTimeout(() => { t.hidden = true; t._annulla = null; }, 5000);
+  },
+  nascondi() { $('toast').hidden = true; $('toast')._annulla = null; clearTimeout(timerToast); }
+};
+$('toastAnnulla').onclick = async () => {
+  const t = $('toast'), f = t._annulla;
+  Avviso.nascondi();
+  if (!f) return;
+  try { await f(); Avviso.mostra('Annullato'); } catch (e) { Avviso.mostra((e && e.message) || 'Non sono riuscito ad annullare.'); }
+};
+
+// Annulla = rimette com'era con righe IN PIU': lo storico non si cancella mai.
+async function rimettiOggetti(prima, ids) {
+  await ricarica();
+  const out = [];
+  for (const id of ids) {
+    const p = prima.find(x => x.id === id), ora = memoria.find(x => x.id === id);
+    if (!ora) continue;
+    if (!p || !p.presente) { if (ora.presente) { const ev = CP.togli(eventi, id); if (ev) out.push(ev); } continue; }
+    const uguale = ora.presente && norm(ora.zona) === norm(p.zona) && ora.nome === p.nome && (ora.mobile || '') === (p.mobile || '') && (ora.parte || '') === (p.parte || '');
+    if (uguale) continue;
+    const tipo = ora.presente && norm(ora.zona) === norm(p.zona) ? 'corretto' : 'spostato';
+    out.push(CP.nuovoEvento(tipo, id, p.nome, p.zona, 'a mano', 'annullato', undefined, p.mobile ? { mobile: p.mobile, parte: p.parte || '' } : null));
+  }
+  if (out.length) await Dati.aggiungiEventi(out);
+  await ricarica();
+}
+const fotoMemoria = () => memoria.map(o => Object.assign({}, o));
+
+// ---------- schermate, barra in basso (4 voci) e tasto «Indietro»
 const icone = {
+  home: '<path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-7h6v7"/>',
   stanza: '<path d="M4 4h16v16H4z"/><path d="M4 10h7M15 4v6M20 15h-7v5"/>',
-  dove: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
-  foto: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-  voce: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',
-  piano: '<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
-  storico: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
+  altro: '<circle cx="5" cy="12" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="19" cy="12" r="1.500"/>',
   guardaroba: '<path d="M12 9V8c0-1 2-1.300 2-3a2 2 0 10-4 0M12 9l-8.500 6.500c-1 .8-.5 2.500.8 2.500h15.400c1.300 0 1.800-1.700.8-2.500z"/>'
 };
-const voci = [['dove', 'Dov\'è?'], ['guardaroba', 'Guardaroba'], ['stanza', 'Stanza'], ['foto', 'Foto'], ['voce', 'Ho spostato'], ['piano', 'Riordino'], ['storico', 'Storico']];
-for (const [id, nome] of voci) {
-  const a = el('button', '', nome); a.dataset.pag = id; $('menuPc').appendChild(a);
-  if (id === 'storico') continue; // sul telefono lo Storico sta in alto (orologio): in basso non c'e' posto
-  const t = el('button', 'tab'); t.dataset.pag = id;
+// [titolo, voce della barra da accendere]
+const PAGINE = {
+  home: ['Dov\'è?', 'home'], guardaroba: ['Guardaroba', 'guardaroba'], stanza: ['Stanza', 'stanza'], altro: ['Altro', 'altro'],
+  dove: ['Cosa ricordo', 'home'], foto: ['Fai una foto', 'home'], voce: ['Ho spostato', 'home'], piano: ['Metti in ordine', 'home'],
+  storico: ['Storico e copia', 'altro'], impostazioni: ['Impostazioni', 'altro'], installa: ['Installa', 'altro'], novita: ['Novità', 'altro']
+};
+const PRINCIPALI = ['home', 'guardaroba', 'stanza', 'altro'];
+const PADRE = { dove: 'home', foto: 'home', voce: 'home', piano: 'home', storico: 'altro', impostazioni: 'altro', installa: 'altro', novita: 'altro' };
+const AZIONI = ['foto', 'voce', 'piano', 'impostazioni', 'storico']; // schermate dove si «fa» qualcosa (per la misura)
+for (const [id, nome] of [['home', 'Home'], ['guardaroba', 'Guardaroba'], ['stanza', 'Stanza'], ['altro', 'Altro']]) {
+  const t = el('button', 'tab'); t.dataset.pag = id; t.dataset.t = 'barra-' + id;
   t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icone[id] + '</svg>';
-  t.appendChild(document.createTextNode(nome)); $('menuTel').appendChild(t);
+  t.appendChild(document.createTextNode(nome));
+  if (id === 'altro') { const p = el('i', 'pallino'); p.id = 'pallinoAltro'; p.hidden = true; t.appendChild(p); }
+  $('menuTel').appendChild(t);
 }
-document.querySelectorAll('[data-pag]').forEach(b => b.addEventListener('click', () => apri(b.dataset.pag)));
 let paginaScelta = false; // se Otto ha gia' toccato una voce mentre l'app si apriva, l'apertura iniziale non gliela cambia
-function apri(pag) {
+let corrente = '';
+let pila = [];
+function apri(pag, senzaImpilare) {
+  if (!PAGINE[pag]) pag = 'home';
   paginaScelta = true;
-  document.querySelectorAll('#menuPc button').forEach(b => b.classList.toggle('act', b.dataset.pag === pag));
+  if (AZIONI.includes(corrente) && corrente !== pag) Misura.abbandona();
+  if (PRINCIPALI.includes(pag)) pila = [];
+  else if (corrente && corrente !== pag && !senzaImpilare && pila[pila.length - 1] !== corrente) pila.push(corrente);
+  corrente = pag;
+  const [titolo, voce] = PAGINE[pag];
+  $('titolo').textContent = titolo;
+  $('indietro').hidden = PRINCIPALI.includes(pag);
   document.querySelectorAll('#menuTel button').forEach(b => {
-    if (b.dataset.pag === pag) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    if (b.dataset.pag === voce) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  $('apriStorico').classList.toggle('act', pag === 'storico');
   document.querySelectorAll('.pagina').forEach(s => s.classList.toggle('attiva', s.id === 'p-' + pag));
+  Misura.schermata(pag);
+  if (AZIONI.includes(pag)) Misura.inizia(pag);
+  if (pag === 'home') caricaHome();
   if (pag === 'dove') caricaMemoria();
   if (pag === 'stanza') Stanza.carica();
   if (pag === 'guardaroba') Guardaroba.carica();
   if (pag === 'piano') caricaPiano();
   if (pag === 'storico') caricaStorico();
+  if (pag === 'impostazioni') apriImpostazioni();
+  if (pag === 'installa') mostraInstalla();
+  if (pag === 'novita') mostraNovita();
+  if (pag === 'altro') { $('versione').textContent = 'Versione ' + VERSIONE; }
   mostraAvvisi();
+  aggiornaPallino();
   window.scrollTo(0, 0);
 }
+function indietro() { apri(pila.pop() || PADRE[corrente] || 'home', true); }
+$('indietro').addEventListener('click', indietro);
+// Ogni elemento con data-pag apre quella schermata; data-az fa un'azione fissa.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pag],[data-az],[data-t],button[id],a[id],label[id]');
+  if (!b) return;
+  const nome = b.dataset.t || b.dataset.pag || b.id;
+  if (nome && b.id !== 'toastAnnulla') Misura.tasto(String(nome).toLowerCase());
+  if (b.dataset.pag) apri(b.dataset.pag);
+  else if (b.dataset.az === 'tutorial') mostraTutorial(0);
+});
+$('aiuto').addEventListener('click', () => mostraTutorial(0));
 
-// ---------- avvisi in alto (installa, versione nuova, copia da fare)
+// ---------- primo avvio: 3 schede (si vedono una volta sola; «Come funziona» in Altro le rimostra)
+const SCHEDE = [
+  ['🏠', 'A cosa serve', 'Ricordi dove hai messo le cose della camera. Basta una foto.'],
+  ['🔎', 'La cosa che fai di più', 'Scrivi un nome in Home e tocca «Cerca»: ti dico dov\'è.'],
+  ['⋯', 'Dove trovi il resto', 'Storico, copia di sicurezza e impostazioni sono sotto «Altro».']
+];
+let schedaT = 0;
+function mostraTutorial(i) {
+  schedaT = i;
+  const s = SCHEDE[i];
+  $('tutorial').hidden = false;
+  $('tIco').textContent = s[0]; $('tTit').textContent = s[1]; $('tTxt').textContent = s[2];
+  $('tPunti').innerHTML = SCHEDE.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('');
+  $('tAvanti').textContent = i === SCHEDE.length - 1 ? 'Ho capito' : 'Avanti';
+  $('tSalta').hidden = i === SCHEDE.length - 1;
+  if (i === 0) Misura.schermata('tutorial');
+}
+function chiudiTutorial() { $('tutorial').hidden = true; try { localStorage.setItem('cp-tutorial', '1'); } catch (e) {} }
+$('tAvanti').onclick = () => { if (schedaT < SCHEDE.length - 1) mostraTutorial(schedaT + 1); else chiudiTutorial(); };
+$('tSalta').onclick = chiudiTutorial;
+
+// ---------- avvisi in alto: UNO solo alla volta (versione nuova, altrimenti copia da fare)
 let eventoInstalla = null;
 let versioneNuova = false;
 const inApp = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -132,45 +227,68 @@ function copiaDaFare() {
   const tutti = eventi.concat(layout, armadio.filter(e => !(String(e.vestito).startsWith('esempio-') && e.tipo === 'nuovo')));
   const nuovi = ultima ? tutti.filter(e => String(e.quando) > ultima).length : tutti.length;
   if (!nuovi) return null;
-  if (!ultima) return 'Non hai ancora scaricato una copia dello Storico. Fallo ora: se perdi il telefono, la copia salva tutto.';
-  if (giorniDa(ultima) >= 7) return 'Sono passati ' + Math.floor(giorniDa(ultima)) + ' giorni dall\'ultima copia dello Storico, e da allora ci sono ' + nuovi + ' novità.';
+  if (!ultima) return 'Non hai ancora una copia di sicurezza.';
+  if (giorniDa(ultima) >= 7) return 'L\'ultima copia è di ' + Math.floor(giorniDa(ultima)) + ' giorni fa.';
   return null;
 }
 function mostraAvvisi() {
   const box = $('avvisi'); box.innerHTML = '';
+  if (corrente !== 'home' && corrente !== 'altro') return;
   if (versioneNuova) {
-    const b = el('div', 'banner', 'Versione nuova pronta. ');
-    const k = el('button', 'pri', 'Aggiorna ora'); k.onclick = () => location.reload();
-    b.append(el('br'), k); box.appendChild(b);
+    const b = el('div', 'banner'); b.appendChild(el('span', '', 'Versione nuova pronta.'));
+    const k = el('button', '', 'Aggiorna ora'); k.onclick = () => location.reload();
+    b.appendChild(k); box.appendChild(b); return;
   }
   const c = copiaDaFare();
   if (c) {
-    const b = el('div', 'banner', c + ' ');
-    const k = el('button', 'pri', 'Scarica la copia'); k.onclick = () => { apri('storico'); $('scaricaCopia').click(); };
-    if (!$('p-storico').classList.contains('attiva')) { b.append(el('br'), k); box.appendChild(b); }
-  }
-  if (!inApp() && !sessionStorage.getItem('cp-no-installa') && $('p-dove').classList.contains('attiva')) {
-    if (eventoInstalla) {
-      const b = el('div', 'banner', 'Installa Camera Perfetta sul telefono: avrà la sua icona. ');
-      const k = el('button', 'pri', 'Installa'); k.onclick = installa;
-      const n = el('button', '', 'Non ora'); n.onclick = () => { sessionStorage.setItem('cp-no-installa', '1'); mostraAvvisi(); };
-      const az = el('div', 'az'); az.append(k, n); b.append(el('br'), az); box.appendChild(b);
-    } else if (eIos()) {
-      const b = el('div', 'banner', 'Per avere l\'icona: tocca il tasto Condividi di Safari e poi «Aggiungi alla schermata Home». ');
-      const n = el('button', '', 'Ho capito'); n.onclick = () => { sessionStorage.setItem('cp-no-installa', '1'); mostraAvvisi(); };
-      b.append(el('br'), n); box.appendChild(b);
-    }
+    const b = el('div', 'banner'); b.appendChild(el('span', '', c));
+    const k = el('button', '', 'Scarica la copia'); k.dataset.t = 'avviso-copia'; k.onclick = () => { apri('storico'); $('scaricaCopia').click(); };
+    b.appendChild(k); box.appendChild(b);
   }
 }
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); eventoInstalla = e; $('installa').hidden = false; mostraAvvisi(); });
-window.addEventListener('appinstalled', () => { eventoInstalla = null; $('installa').hidden = true; mostraAvvisi(); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); eventoInstalla = e; if (corrente === 'installa') mostraInstalla(); });
+window.addEventListener('appinstalled', () => { eventoInstalla = null; if (corrente === 'installa') mostraInstalla(); });
 async function installa() {
   if (!eventoInstalla) return;
   eventoInstalla.prompt();
   try { await eventoInstalla.userChoice; } catch (e) {}
-  eventoInstalla = null; $('installa').hidden = true; mostraAvvisi();
+  eventoInstalla = null; mostraInstalla();
 }
 $('installa').onclick = installa;
+function mostraInstalla() {
+  const t = $('installaTesto');
+  $('installa').hidden = true;
+  if (inApp()) t.textContent = 'Camera Perfetta è già installata su questo telefono.';
+  else if (eventoInstalla) { t.textContent = 'Così ha la sua icona e si apre a schermo intero.'; $('installa').hidden = false; }
+  else if (eIos()) t.textContent = 'Tocca Condividi in Safari, poi «Aggiungi alla schermata Home».';
+  else t.textContent = 'Apri il menu del browser (i tre puntini) e scegli «Installa app».';
+}
+
+// ---------- HOME
+async function caricaHome() {
+  try { await ricarica(); } catch (e) { /* la Home si apre lo stesso */ }
+  const vuoto = $('homeVuoto'); vuoto.innerHTML = '';
+  if (!memoria.some(o => o.presente)) {
+    const c = el('div', 'scheda-vuota');
+    c.append(el('p', '', 'Non ricordo ancora niente. Fai una foto di una parte della camera e li ricordo.'));
+    const b = el('button', '', 'Fai una foto'); b.dataset.pag = 'foto'; b.dataset.t = 'home-vuoto-foto';
+    c.appendChild(b); vuoto.appendChild(c);
+  }
+  mostraAvvisi();
+}
+function cercaDaHome() {
+  $('cerca').value = $('cercaHome').value.trim();
+  apri('dove');
+}
+$('cercaVai').addEventListener('click', cercaDaHome);
+$('cercaHome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cercaDaHome(); } });
+
+// ---------- pallino su Altro quando ci sono novità da vedere (il popup non copre mai la Home)
+function novitaDaVedere() { try { const v = localStorage.getItem('cp-novita'); return !!v && v !== VERSIONE; } catch (e) { return false; } }
+function aggiornaPallino() {
+  const si = novitaDaVedere();
+  $('pallinoAltro').hidden = !si; $('pallinoRiga').hidden = !si;
+}
 
 // ---------- DOV'E' (solo la zona)
 async function caricaMemoria() {
@@ -183,14 +301,14 @@ function mostraMemoria() {
   box.innerHTML = '';
   const presenti = memoria.filter(o => o.presente);
   if (presenti.length === 0) {
-    const m = el('div', 'banner', 'Non ricordo ancora nessun oggetto. ');
-    const vai = el('button', 'pri', 'Fotografa la camera');
-    vai.style.marginTop = '.5em'; vai.onclick = () => apri('foto');
-    m.append(el('br'), vai); box.appendChild(m);
+    statoVuoto(box, '📷', 'Non ricordo ancora niente. Fai una foto di una parte della camera e li ricordo.', 'Fai una foto', () => apri('foto'));
     return;
   }
   const trovati = CP.cerca(presenti, $('cerca').value);
-  if (trovati.length === 0) { messaggio(box, 'Non trovo "' + $('cerca').value + '". Prova un\'altra parola.'); return; }
+  if (trovati.length === 0) {
+    statoVuoto(box, '🔎', 'Non trovo «' + $('cerca').value.trim() + '». Prova un\'altra parola, o fai una foto.', 'Fai una foto', () => apri('foto'));
+    return;
+  }
   const zone = new Map();
   for (const o of trovati) {
     const k = norm(o.zona) || 'altro';
@@ -225,18 +343,21 @@ function dettagliOggetto(o) {
   const d = el('div', 'dettagli');
   const zona = el('input'); zona.type = 'text'; zona.value = o.zona; zona.setAttribute('list', 'zoneNote');
   const nome = el('input'); nome.type = 'text'; nome.value = o.nome;
-  const salva = el('button', 'pri', 'Salva');
-  const storia = el('button', '', 'Dove è stato');
-  const togli = el('button', '', 'Togli dall\'elenco');
+  const salva = el('button', '', 'Salva'); salva.dataset.t = 'oggetto-salva';
+  const storia = el('button', '', 'Dove è stato'); storia.dataset.t = 'oggetto-storia';
+  const togli = el('button', '', 'Togli dall\'elenco'); togli.dataset.t = 'oggetto-togli';
   const az = el('div', 'az'); az.append(salva, storia, togli);
   const esito = el('div');
   d.append(el('div', 'nota', 'Zona:'), zona, el('div', 'nota', 'Nome:'), nome, az, esito);
   salva.onclick = () => aBottone(salva, 'Salvo...', async () => {
     try {
+      const prima = fotoMemoria();
       const r = CP.ricorda(eventi, [{ id: o.id, nome: nome.value, zona: zona.value }], 'a mano', '');
+      if (!r.eventi.length) { Avviso.mostra('Niente da cambiare'); return; }
       await Dati.aggiungiEventi(r.eventi);
       await ricarica(); mostraMemoria();
-    } catch (e) { messaggio(esito, e.message); }
+      Avviso.mostra('Salvato', async () => { await rimettiOggetti(prima, [o.id]); if (corrente === 'dove') mostraMemoria(); });
+    } catch (e) { Misura.errore('salva-oggetto'); messaggio(esito, e.message); }
   });
   storia.onclick = () => {
     esito.innerHTML = '';
@@ -245,12 +366,13 @@ function dettagliOggetto(o) {
     esito.appendChild(ul);
   };
   togli.onclick = async () => {
-    if (!confirm('Tolgo "' + o.nome + '" dall\'elenco? Non butto niente: resta nello storico e torna se lo rifotografi.')) return;
     try {
+      const prima = fotoMemoria();
       const ev = CP.togli(eventi, o.id);
       if (ev) await Dati.aggiungiEventi([ev]);
       await ricarica(); mostraMemoria();
-    } catch (e) { messaggio(esito, e.message); }
+      Avviso.mostra('«' + o.nome + '» tolto dall\'elenco', async () => { await rimettiOggetti(prima, [o.id]); if (corrente === 'dove') mostraMemoria(); });
+    } catch (e) { Misura.errore('togli-oggetto'); messaggio(esito, e.message); }
   };
   return d;
 }
@@ -276,22 +398,30 @@ function mostraProposte(dove, oggetti, fonte, dopo) {
     lab.append(cb, testo); li.appendChild(lab); ul.appendChild(li);
     scelte.push({ cb, o });
   }
-  dove.appendChild(el('p', 'nota', 'Togli la spunta a quello che è sbagliato, poi premi Ricorda.'));
+  dove.appendChild(el('p', 'nota', 'Togli la spunta a quello che è sbagliato, poi tocca «Ricorda».'));
   dove.appendChild(ul);
-  const b = el('button', 'pri grande', 'Ricorda');
+  const b = el('button', 'pri grande', 'Ricorda'); b.dataset.t = 'ricorda';
   b.style.width = '100%';
   dove.appendChild(b);
+  const pagina = dove.closest('.pagina');
+  if (pagina) pagina.classList.add('con-proposte'); // un solo bottone arancione: «Ricorda»
   b.onclick = () => aBottone(b, 'Salvo...', async () => {
     const scelti = scelte.filter(s => s.cb.checked).map(s => s.o);
     if (!scelti.length) { messaggio(dove, 'Nessun oggetto scelto: non ho salvato niente.'); return; }
     try {
+      const prima = fotoMemoria();
       const r = CP.ricorda(eventi, scelti, fonte, '');
       await Dati.aggiungiEventi(r.eventi);
       await ricarica();
       const e = r.esito;
-      messaggio(dove, 'Fatto! ' + e.nuovi + ' nuovi, ' + e.spostati + ' spostati' + (e.corretti ? ', ' + e.corretti + ' corretti' : '') + '. Li trovi in Dov\'è?', true);
+      const ids = r.eventi.map(x => x.oggetto);
+      messaggio(dove, 'Fatto! ' + e.nuovi + ' nuovi, ' + e.spostati + ' spostati' + (e.corretti ? ', ' + e.corretti + ' corretti' : '') + '. Li trovi con «Cerca» in Home.', true);
+      if (pagina) pagina.classList.remove('con-proposte');
+      Misura.completa();
+      Avviso.mostra('Salvato: ' + (e.nuovi + e.spostati + e.corretti) + (e.nuovi + e.spostati + e.corretti === 1 ? ' oggetto' : ' oggetti'),
+        ids.length ? async () => { await rimettiOggetti(prima, ids); dove.innerHTML = ''; } : null);
       if (dopo) dopo();
-    } catch (err) { messaggio(dove, err.message); }
+    } catch (err) { Misura.errore('salva-proposte'); messaggio(dove, err.message); }
   });
 }
 
@@ -301,6 +431,7 @@ $('foto').addEventListener('change', async () => {
   if (!file) return;
   $('anteprima').src = URL.createObjectURL(file);
   $('anteprima').style.display = 'block';
+  $('p-foto').classList.remove('con-proposte');
   messaggio($('esitoFoto'), 'Sto guardando la foto...');
   try {
     await ricarica();
@@ -337,6 +468,7 @@ $('capisci').addEventListener('click', () => aBottone($('capisci'), 'Sto capendo
 $('audio').addEventListener('change', async () => {
   const file = $('audio').files[0];
   if (!file) return;
+  $('p-voce').classList.remove('con-proposte');
   messaggio($('esitoVoce'), 'Sto ascoltando il vocale...');
   const audio = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(file); });
   await interpreta({ audio, tipo: file.type || 'audio/mp4' });
@@ -344,6 +476,7 @@ $('audio').addEventListener('change', async () => {
 });
 async function interpreta(dati) {
   const box = $('esitoVoce');
+  $('p-voce').classList.remove('con-proposte');
   try {
     await ricarica();
     let r;
@@ -365,19 +498,27 @@ async function interpreta(dati) {
 // ---------- PIANO
 let piano = null;
 async function caricaPiano() {
-  try { piano = await Dati.leggiPiano(); mostraPiano(piano); }
-  catch (e) { messaggio($('pianoVista'), e.message); }
+  try {
+    piano = await Dati.leggiPiano(); await ricarica(); mostraPiano(piano);
+    // senza oggetti ricordati non si puo' fare un piano: frase + cosa fare + tasto
+    const senza = !piano && !memoria.some(o => o.presente);
+    $('pianoSenzaOggetti').innerHTML = '';
+    if (senza) { $('pianoVuoto').style.display = 'none'; statoVuoto($('pianoSenzaOggetti'), '📋', 'Per fare un piano devo conoscere le tue cose. Fai una foto e li ricordo.', 'Fai una foto', () => apri('foto')); }
+  } catch (e) { messaggio($('pianoVista'), e.message); }
 }
 $('faiPiano').addEventListener('click', () => aBottone($('faiPiano'), 'Preparo il piano... (anche 30 secondi)', async () => {
   try {
     await ricarica();
-    if (!memoria.some(o => o.presente)) { messaggio($('pianoVista'), 'Prima fai almeno una foto della camera e premi "Ricorda".'); return; }
+    if (!memoria.some(o => o.presente)) { caricaPiano(); return; }
     const obiettivo = $('obiettivo').value.trim();
     const r = await Gemini.preparaPiano(obiettivo, memoria);
     const p = CP.costruisciPiano(r, obiettivo, zoneNote());
     if (!p.passi.length) { messaggio($('pianoVista'), 'Gemini non ha trovato passi utili. Riprova tra poco.'); return; }
+    const pianoPrima = piano;
     await Dati.salvaPiano(p); // il piano di prima non si cancella: va tra i piani vecchi
     piano = p; mostraPiano(piano);
+    Misura.completa();
+    Avviso.mostra('Piano pronto', pianoPrima ? async () => { await Dati.salvaPiano(pianoPrima); piano = pianoPrima; mostraPiano(piano); } : null);
   } catch (e) { messaggio($('pianoVista'), messaggioErrore(e)); }
 }));
 function mostraPiano(p) {
@@ -429,23 +570,34 @@ async function segnaPasso(s, stato, esitoBox) {
   if (stato === 'fatto' && s.decidi && !confirm('Confermi che questa scelta l\'hai fatta tu?')) return;
   passoInCorso = true;
   try {
-    let esito = null;
+    let esito = null, prima = null, ids = [];
+    const statoPrima = s.stato, quandoPrima = s.quando;
     if (stato === 'fatto' && s.stato !== 'fatto' && (s.spostamenti || []).length) {
       await ricarica();
+      prima = fotoMemoria();
       const r = CP.ricorda(eventi, s.spostamenti, 'riordino', 'passo ' + s.n + ' del piano');
       await Dati.aggiungiEventi(r.eventi);
       await ricarica();
-      esito = r.esito;
+      esito = r.esito; ids = r.eventi.map(x => x.oggetto);
     }
     s.stato = stato;
     s.quando = CP.adesso();
     await Dati.aggiornaPiano(piano);
     mostraPiano(piano);
+    if (stato !== 'da fare') {
+      Misura.completa();
+      Avviso.mostra(stato === 'fatto' ? 'Passo fatto' : 'Passo saltato', async () => {
+        if (prima && ids.length) await rimettiOggetti(prima, ids);
+        s.stato = statoPrima; s.quando = quandoPrima;
+        await Dati.aggiornaPiano(piano);
+        mostraPiano(piano);
+      });
+    }
     if (esito && (esito.spostati || esito.nuovi || esito.corretti)) {
       const box = $('pianoVista').lastChild.previousSibling;
       messaggio(box, 'Ho aggiornato la memoria: ' + (esito.spostati + esito.nuovi + esito.corretti) + ' oggetti hanno una zona nuova.', true);
     }
-  } catch (e) { messaggio(esitoBox, e.message); }
+  } catch (e) { Misura.errore('passo'); messaggio(esitoBox, e.message); }
   finally { passoInCorso = false; }
 }
 
@@ -471,7 +623,7 @@ async function caricaStorico() {
   try {
     await ricarica();
     const box = $('eventi'); box.innerHTML = '';
-    if (!eventi.length) messaggio(box, 'Ancora niente: lo storico comincia dalla prima foto salvata.');
+    if (!eventi.length) statoVuoto(box, '🕘', 'Ancora niente. Lo storico comincia dalla prima foto che salvi.', 'Fai una foto', () => apri('foto'), true);
     const ultimi = eventi.slice().reverse();
     const ul = el('ul', 'l'); ultimi.slice(0, 500).forEach(e => ul.appendChild(rigaEvento(e))); box.appendChild(ul);
     if (ultimi.length > 500) box.appendChild(el('p', 'nota', 'Mostro gli ultimi 500 di ' + ultimi.length + '. Gli altri sono tutti salvati.'));
@@ -494,8 +646,9 @@ $('scaricaCopia').addEventListener('click', () => aBottone($('scaricaCopia'), 'P
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
     Dati.segnaCopiaScaricata();
     messaggio($('esitoCopia'), 'Copia scaricata: ' + f.name + '. La trovi nei Download del telefono.', true);
+    Misura.completa(); Avviso.mostra('Copia scaricata');
     mostraAvvisi(); caricaStorico();
-  } catch (e) { messaggio($('esitoCopia'), e.message); }
+  } catch (e) { Misura.errore('copia'); messaggio($('esitoCopia'), e.message); }
 }));
 $('condividiCopia').addEventListener('click', () => aBottone($('condividiCopia'), 'Preparo...', async () => {
   try {
@@ -504,6 +657,7 @@ $('condividiCopia').addEventListener('click', () => aBottone($('condividiCopia')
     await navigator.share({ files: [f], title: 'Copia di Camera Perfetta' });
     Dati.segnaCopiaScaricata();
     messaggio($('esitoCopia'), 'Copia condivisa.', true);
+    Misura.completa(); Avviso.mostra('Copia condivisa');
     mostraAvvisi(); caricaStorico();
   } catch (e) { if (e && e.name !== 'AbortError') messaggio($('esitoCopia'), 'Non sono riuscito a condividere: usa «Scarica una copia».'); }
 }));
@@ -527,8 +681,9 @@ $('fileCopia').addEventListener('change', async () => {
     const rimesse = mancanti.length + layoutMancante.length + g.eventi.length;
     messaggio($('esitoCopia'), rimesse ? 'Fatto: rimesse ' + rimesse + ' righe che mancavano' + (pianoRimesso ? ' e il piano di riordino' : '') + '.'
       : 'Tutto era già al suo posto: non mancava niente.', true);
+    Avviso.mostra(rimesse ? 'Rimesse ' + rimesse + ' righe' : 'Non mancava niente');
     caricaStorico();
-  } catch (e) { messaggio($('esitoCopia'), (e instanceof SyntaxError || e.message === 'COPIA_NON_VALIDA') ? 'Questo file non è una copia di Camera Perfetta.' : e.message); }
+  } catch (e) { Misura.errore('ripristino'); messaggio($('esitoCopia'), (e instanceof SyntaxError || e.message === 'COPIA_NON_VALIDA') ? 'Questo file non è una copia di Camera Perfetta.' : e.message); }
   $('fileCopia').value = '';
 });
 
@@ -542,11 +697,7 @@ function apriImpostazioni() {
   mostraStatoChiave();
   $('campoChiave').value = ''; $('esitoChiave').innerHTML = '';
   $('statoMemoria').textContent = $('statoMemoria').dataset.testo || '';
-  $('impostazioni').hidden = false;
 }
-$('apriImpostazioni').onclick = apriImpostazioni;
-$('chiudiImpostazioni').onclick = () => { $('impostazioni').hidden = true; };
-$('impostazioni').addEventListener('click', e => { if (e.target === $('impostazioni')) $('impostazioni').hidden = true; });
 $('salvaChiave').addEventListener('click', () => aBottone($('salvaChiave'), 'Provo...', async () => {
   const k = $('campoChiave').value.trim();
   if (k.length < 20 || /\s/.test(k)) { messaggio($('esitoChiave'), 'Questa non sembra una chiave: incollala tutta, senza spazi.'); return; }
@@ -557,6 +708,8 @@ $('salvaChiave').addEventListener('click', () => aBottone($('salvaChiave'), 'Pro
     $('campoChiave').value = '';
     mostraStatoChiave();
     messaggio($('esitoChiave'), 'Chiave salvata e funziona.', true);
+    Misura.completa();
+    Avviso.mostra('Chiave salvata', async () => { if (prima) Gemini.salvaChiave(prima); else Gemini.togliChiave(); mostraStatoChiave(); $('esitoChiave').innerHTML = ''; });
   } catch (e) {
     if (e.codice === 'CHIAVE_NON_VALIDA' || e.codice === 'RIFIUTATA') { // chiave sbagliata: si torna a quella di prima
       if (prima) Gemini.salvaChiave(prima); else Gemini.togliChiave();
@@ -566,42 +719,44 @@ $('salvaChiave').addEventListener('click', () => aBottone($('salvaChiave'), 'Pro
   }
 }));
 $('togliChiave').addEventListener('click', () => {
-  if (!confirm('Tolgo la chiave da questo telefono? Per usare le foto dovrai incollarla di nuovo.')) return;
+  const chiave = Gemini.chiave();
   Gemini.togliChiave(); mostraStatoChiave(); $('esitoChiave').innerHTML = '';
+  Avviso.mostra('Chiave tolta da questo telefono', async () => { if (chiave) Gemini.salvaChiave(chiave); mostraStatoChiave(); });
 });
-$('vediNovita').onclick = () => { $('impostazioni').hidden = true; mostraNovita(); };
 
-// ---------- Novità (una volta per versione)
+// ---------- Novità: una pagina sotto Altro (mai un popup sopra la Home); un pallino su Altro dice che ce ne sono
 function mostraNovita() {
-  const n = NOVITA[0];
-  $('novitaVersione').textContent = 'v' + n.ver;
-  const ul = $('elencoNovita'); ul.innerHTML = '';
-  n.voci.forEach(t => ul.appendChild(el('li', '', t)));
-  $('novita').hidden = false;
+  let vista = '';
+  try { vista = localStorage.getItem('cp-novita') || ''; } catch (e) {}
+  const box = $('elencoNovita'); box.innerHTML = '';
+  NOVITA.forEach((n, i) => {
+    box.appendChild(el('h3', '', 'Versione ' + n.ver));
+    n.voci.forEach(t => box.appendChild(el('div', 'novita-voce' + (i === 0 && vista !== VERSIONE ? ' nuova' : ''), t)));
+  });
+  try { localStorage.setItem('cp-novita', VERSIONE); } catch (e) {}
+  aggiornaPallino();
 }
-function chiudiNovita() { $('novita').hidden = true; try { localStorage.setItem('cp-novita', VERSIONE); } catch (e) {} }
-$('okNovita').onclick = chiudiNovita;
-$('novita').addEventListener('click', e => { if (e.target === $('novita')) chiudiNovita(); });
-document.addEventListener('keydown', e => {
-  if (!$('novita').hidden && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); chiudiNovita(); }
-  else if (!$('impostazioni').hidden && e.key === 'Escape') $('impostazioni').hidden = true;
-});
 
 // ---------- avvio
-$('versione').textContent = 'v' + VERSIONE;
+$('versione').textContent = 'Versione ' + VERSIONE;
+window.addEventListener('error', () => Misura.errore('js'));
 (async function avvio() {
   const stabile = await Dati.chiediMemoriaStabile();
   $('statoMemoria').dataset.testo = stabile
     ? 'La memoria dell\'app è protetta: il telefono non la cancella da solo.'
-    : 'Ogni tanto scarica una copia dello Storico (nella pagina Storico): è la tua sicurezza.';
-  // Alla primissima apertura (appena installata, memoria vuota) le Novità non compaiono.
+    : 'Ogni tanto scarica una copia (Altro › Storico e copia): è la tua sicurezza.';
+  let primaApertura = false;
   try {
     const vista = localStorage.getItem('cp-novita');
-    if (!vista && !Gemini.chiave() && !(await Dati.eventi()).length) localStorage.setItem('cp-novita', VERSIONE);
-    else if (vista !== VERSIONE) mostraNovita();
+    const vuota = !Gemini.chiave() && !(await Dati.eventi()).length;
+    // primissima apertura (memoria vuota): niente pallino. Chi aggiorna da una versione vecchia vede il pallino su Altro.
+    if (!vista) localStorage.setItem('cp-novita', vuota ? VERSIONE : '1.2.0');
+    primaApertura = !localStorage.getItem('cp-tutorial');
   } catch (e) {}
   const inizio = location.hash.slice(1);
-  if (!paginaScelta) apri(['dove', 'guardaroba', 'stanza', 'foto', 'voce', 'piano', 'storico'].includes(inizio) ? inizio : 'dove');
+  if (!paginaScelta) apri(PAGINE[inizio] ? inizio : 'home');
+  aggiornaPallino();
+  if (primaApertura) mostraTutorial(0);   // al primo avvio: 3 schede, con «Salta»
 })();
 
 if ('serviceWorker' in navigator) {
