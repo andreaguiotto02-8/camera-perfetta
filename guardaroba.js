@@ -63,7 +63,6 @@
   let eventi = [], vestiti = [], foto = new Map();
   let posto = 'armadio';
   let scelti = null;          // Set quando si sta selezionando
-  let timerAvviso = null;
   let occupato = false;       // un doppio tocco non deve scrivere due volte
 
   async function leggi() {
@@ -89,18 +88,7 @@
   }
 
   // Avviso piccolo in basso, con "Annulla".
-  function avvisa(testo, annulla) {
-    const box = $('gAvviso');
-    box.innerHTML = ''; box.hidden = false;
-    box.appendChild(el('span', '', testo));
-    if (annulla) {
-      const b = el('button', '', 'Annulla');
-      b.onclick = async () => { box.hidden = true; try { await annulla(); } catch (e) { avvisa(e.message); } };
-      box.appendChild(b);
-    }
-    clearTimeout(timerAvviso);
-    timerAvviso = setTimeout(() => { box.hidden = true; }, 6000);
-  }
+  function avvisa(testo, annulla) { Avviso.mostra(testo, annulla); }
 
   async function sposta(lista, dove) {
     if (occupato) return;
@@ -186,7 +174,7 @@
     const intro = $('gIntro'); intro.innerHTML = '';
     if (!vestiti.some(v => !eEsempio(v.id))) {
       const c = el('div', 'banner');
-      c.append(el('div', '', 'Per il primo vestito tocca «+ Nuovo vestito»: foto, tipo e Salva.'));
+      c.append(el('div', '', 'Non hai ancora aggiunto vestiti. Tocca «Aggiungi un vestito»: foto, tipo e Salva.'));
       if (vestiti.length) {
         c.append(el('div', '', 'Quelli qui sotto sono solo esempi.'));
         const b = el('button', '', 'Togli gli esempi');
@@ -238,7 +226,12 @@
 
     const box = $('gElenco'); box.innerHTML = '';
     if (lista.length) box.appendChild(elenco(lista));
-    else box.appendChild(el('p', 'vuoto', cercando ? 'Nessun vestito con questo nome.' : $('gTipo').value ? 'Nessun vestito di questo tipo qui.' : 'Qui non c\'è niente.'));
+    else {
+      const c = el('div', 'scheda-vuota');
+      c.appendChild(el('p', '', cercando ? 'Nessun vestito con questo nome. Controlla le lettere o aggiungilo.' : $('gTipo').value ? 'Nessun vestito di questo tipo qui. Cambia il tipo o aggiungine uno.' : 'Qui non c\'è niente. Sposta un vestito qui, o aggiungine uno.'));
+      const b = el('button', '', 'Aggiungi un vestito'); b.id = 'gVuotoAggiungi'; b.onclick = () => apriScheda(null);
+      c.appendChild(b); box.appendChild(c);
+    }
 
     // barra per spostare in blocco
     const blocco = $('gBlocco'); blocco.innerHTML = '';
@@ -355,10 +348,14 @@
       const nuove = mia.nuovaFoto ? [{ id: 'f-' + CP.nuovoId(), dati: mia.nuovaFoto }] : [];
       const campi = { nome, categoria: mia.tipo, situazione: mia.posto, foto: nuove.length ? nuove[0].id : (mia.v ? mia.v.foto : '') };
       const v = mia.v;
+      let annullaSalva = null;
       if (!v) {
-        await scrivi([evento('nuovo', CP.nuovoId(), campi)], nuove);
+        const nuovo = evento('nuovo', CP.nuovoId(), campi);
+        await scrivi([nuovo], nuove);
+        annullaSalva = () => scrivi([evento('tolto', nuovo.vestito)]);
         posto = mia.posto; $('gCerca').value = ''; $('gTipo').value = ''; disegna();
       } else if (nome !== v.nome || mia.tipo !== v.categoria || nuove.length || mia.posto !== v.situazione) {
+        annullaSalva = () => scrivi([evento('modifica', v.id, { nome: v.nome, categoria: v.categoria, foto: v.foto }), evento('stato', v.id, { situazione: v.situazione })]);
         const righe = [];
         if (nome !== v.nome || mia.tipo !== v.categoria || nuove.length) righe.push(evento('modifica', v.id, { nome, categoria: mia.tipo, foto: campi.foto }));
         if (mia.posto !== v.situazione) righe.push(evento('stato', v.id, { situazione: mia.posto }));
@@ -366,7 +363,7 @@
       }
       chiudiScheda();
       if (unAltro) apriScheda(null);
-      avvisa('Salvato: ' + nome);
+      avvisa('Salvato: ' + nome, annullaSalva);
     } catch (e) { $('gfEsito').textContent = e.message; }
     finally { occupato = false; }
   }
