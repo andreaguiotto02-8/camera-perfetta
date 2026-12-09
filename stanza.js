@@ -33,16 +33,59 @@ const Stanza = (function () {
   }
 
   // Un solo salvataggio alla volta: un doppio tocco non scrive due volte.
-  async function lavora(fn) {
+  async function lavora(fn, testo, annulla) {
     if (occupato) return;
     occupato = true;
     try { await fn(); await ricarica(); }
-    catch (e) { messaggio($('schedaMobile'), (e && e.message) || 'Qualcosa è andato storto.'); occupato = false; return; }
+    catch (e) { Misura.errore('stanza'); messaggio($('schedaMobile'), (e && e.message) || 'Qualcosa è andato storto.'); occupato = false; return; }
     occupato = false;
     disegna();
+    if (testo) Avviso.mostra(testo, annulla ? async () => { await annulla(); await ricarica(); disegna(); } : null);
   }
-  const scriviPianta = lista => lavora(() => Dati.aggiungiLayout(lista));
-  const scriviOggetti = lista => lavora(() => Dati.aggiungiEventi(lista));
+
+  // Annulla = rimettere com'era con righe IN PIU' (lo storico non si cancella mai). Senza una riga di partenza non si puo': niente tasto.
+  function inversoPianta(lista) {
+    const out = [];
+    for (const e of lista) {
+      const d = e.dati || {};
+      if (e.tipo === 'mobile-nuovo') out.push(Mobili.eventoLayout('mobile-tolto', e.mobile, {}));
+      else if (e.tipo === 'mobile-tolto') out.push(Mobili.eventoLayout('mobile-rimesso', e.mobile, {}));
+      else if (e.tipo === 'mobile-rimesso') out.push(Mobili.eventoLayout('mobile-tolto', e.mobile, {}));
+      else if (e.tipo === 'mobile-modifica') {
+        const m = stanzaSt.tutti.find(x => x.id === e.mobile); if (!m) return null;
+        const v = {}; for (const k of Object.keys(d)) v[k] = m[k];
+        out.push(Mobili.eventoLayout('mobile-modifica', e.mobile, v));
+      } else if (e.tipo === 'stanza') {
+        const st = stanzaSt.stanza; if (!st) return null;
+        const v = {}; for (const k of Object.keys(d)) v[k] = st[k];
+        out.push(Mobili.eventiStanza(v, 'a mano'));
+      } else return null;
+    }
+    return out.reverse();
+  }
+  async function annullaOggetti(prima, lista) {
+    const ids = Array.from(new Set(lista.filter(e => e.tipo !== 'stato').map(e => e.oggetto)));
+    if (ids.length) await rimettiOggetti(prima, ids);
+    await ricarica();
+    const out = [];
+    for (const id of new Set(lista.filter(e => e.tipo === 'stato').map(e => e.oggetto))) {
+      const p = prima.find(x => x.id === id), ora = memoria.find(x => x.id === id);
+      if (!p || !ora) continue;
+      const extra = { stato: p.stato || '' };
+      if (p.stato === 'sposta' && p.dest) extra.dest = p.dest;
+      if (p.stato === 'butta') extra.confermato = p.confermatoButta; // torna com'era: la conferma di Otto era gia' sua
+      out.push(CP.nuovoEvento('stato', id, ora.nome, ora.zona, 'a mano', 'annullato', undefined, extra));
+    }
+    if (out.length) await Dati.aggiungiEventi(out);
+  }
+  const scriviPianta = (lista, testo) => {
+    const inv = inversoPianta(lista);
+    return lavora(() => Dati.aggiungiLayout(lista), testo || 'Salvato', inv ? () => Dati.aggiungiLayout(inv) : null);
+  };
+  const scriviOggetti = lista => {
+    const prima = fotoMemoria();
+    return lavora(() => Dati.aggiungiEventi(lista), 'Salvato', () => annullaOggetti(prima, lista));
+  };
 
   // ---------- disegno della pagina
   function disegna() {
@@ -66,7 +109,7 @@ const Stanza = (function () {
     const t = el('div', 'testa-stanza');
     t.appendChild(el('span', 'pill', st.stanza.nome + ' · ' + st.stanza.larghezza + ' × ' + st.stanza.lunghezza + ' cm'));
     if (st.stanza.inventato || st.mobili.some(m => m.inventato)) t.appendChild(el('span', 'pill', 'misure da controllare'));
-    const piu = el('button', 'pri', '+ Mobile'); piu.id = 'aggiungiMobile';
+    const piu = el('button', 'pri', 'Aggiungi un mobile'); piu.id = 'aggiungiMobile';
     piu.onclick = () => { const s = $('sceltaModello'); s.hidden = !s.hidden; };
     t.appendChild(piu);
     box.appendChild(t);
@@ -82,14 +125,14 @@ const Stanza = (function () {
 
   function disegnaVuoto() {
     const box = $('pianta'); box.innerHTML = '';
-    const c = el('div', 'card vuota-stanza');
+    const c = el('div', 'card vuota-stanza scheda-vuota');
     c.appendChild(el('h2', '', 'La stanza è ancora vuota'));
-    c.appendChild(el('p', '', 'Parti da una stanza di esempio con 4 mobili: le misure sono inventate, le correggi con quelle vere (anche dopo, senza perdere niente).'));
+    c.appendChild(el('p', '', 'Parti da una stanza di esempio con 4 mobili. Le misure sono inventate: le correggi dopo.'));
     const a = el('button', 'pri grande', 'Metti la stanza di esempio'); a.id = 'stanzaEsempio';
     const b = el('button', '', 'Parto da una stanza vuota'); b.id = 'stanzaVuota';
     const az = el('div', 'azioni-pagina'); az.append(a, b);
     c.appendChild(az);
-    c.appendChild(el('p', 'nota', 'Hai una copia di sicurezza? Prima vai in Storico › «Rimetti da una copia».'));
+    c.appendChild(el('p', 'nota', 'Hai una copia di sicurezza? Rimettila da Altro › Storico e copia.'));
     if (!seme) c.appendChild(el('div', 'banner', 'Non riesco a leggere i dati di esempio. Riapri l\'app con internet acceso.'));
     a.onclick = () => { if (seme) scriviPianta(Mobili.eventiDaSeme(seme)); };
     b.onclick = () => { if (seme) scriviPianta([Mobili.eventiStanza(Object.assign({}, seme.stanza, { inventato: true }), 'a mano')]); };
@@ -176,7 +219,7 @@ const Stanza = (function () {
     const box = $('schedaMobile'); box.innerHTML = '';
     const m = mobileSel();
     if (!m) {
-      box.appendChild(el('p', 'vuoto', stanzaSt.mobili.length ? 'Tocca un mobile per vedere cosa c\'è dentro.' : 'Nessun mobile: aggiungine uno con «+ Mobile».'));
+      box.appendChild(el('p', 'vuoto', stanzaSt.mobili.length ? 'Tocca un mobile per vedere cosa c\'è dentro.' : 'Non c\'è nessun mobile. Tocca «Aggiungi un mobile» qui sopra.'));
       return;
     }
     const c = el('div', 'card scheda-mobile');
@@ -200,7 +243,12 @@ const Stanza = (function () {
 
     // cosa c'e' dentro, parte per parte
     box.appendChild(el('h3', '', 'Dentro'));
-    if (!m.parti.length) box.appendChild(el('p', 'vuoto', 'Nessuna parte (cassetto, anta, ripiano). Aggiungile da «Misure e parti».'));
+    if (!m.parti.length) {
+      box.appendChild(el('p', 'vuoto', 'Questo mobile non ha ancora cassetti, ante o ripiani. Aggiungili, poi scrivi cosa c\'è dentro.'));
+      const ap = el('button', '', 'Aggiungi le parti'); ap.id = 'aggiungiParti';
+      ap.onclick = () => { const dm = $('dettMisure'); if (dm) { dm.open = true; dm.scrollIntoView({ block: 'start' }); } };
+      box.appendChild(ap);
+    }
     for (const p of m.parti) box.appendChild(cardParte(m, p));
     const senza = memoria.filter(o => o.presente && o.mobile === m.id && !Mobili.trovaParte(m, o.parte));
     if (senza.length || !m.parti.length) box.appendChild(cardParte(m, null));
@@ -339,7 +387,7 @@ const Stanza = (function () {
     const t = el('div', 'titolo-parte');
     t.append(el('span', '', p ? p.nome : 'Altro (senza una parte)'), el('span', 'pill num', String(lista.length)));
     c.appendChild(t);
-    if (!lista.length) c.appendChild(el('div', 'vuoto', 'Vuoto, o ancora da guardare.'));
+    if (!lista.length) c.appendChild(el('div', 'vuoto', 'Qui non c\'è ancora niente. Scrivi cosa c\'è dentro e tocca «Aggiungi».'));
     else {
       const ul = el('ul', 'l');
       lista.sort((a, b) => a.nome.localeCompare(b.nome)).forEach(o => ul.appendChild(rigaOggetto(o, m)));
@@ -556,10 +604,10 @@ const Stanza = (function () {
     // esportazione per il modello 3D
     const e = el('details', 'det'); e.id = 'dettEsporta';
     e.appendChild(el('summary', '', 'Per il modello 3D'));
-    e.appendChild(el('p', 'nota', 'Nome, misure e posizione di ogni mobile, in centimetri. Il file «.json» ha tutto; il «.obj» è un modello a scatole che si apre nei programmi 3D.'));
+    e.appendChild(el('p', 'nota', 'Misure di tutti i mobili in centimetri, oppure un modello 3D a scatole.'));
     const az = el('div', 'az');
-    const bj = el('button', '', 'Scarica i mobili (.json)'); bj.id = 'scaricaJson';
-    const bo = el('button', '', 'Scarica il modello (.obj)'); bo.id = 'scaricaObj';
+    const bj = el('button', '', 'Scarica i mobili'); bj.id = 'scaricaJson';
+    const bo = el('button', '', 'Scarica il modello 3D'); bo.id = 'scaricaObj';
     bj.onclick = () => scaricaFile('camera-perfetta-stanza-' + CP.adesso().slice(0, 10) + '.json', JSON.stringify(Mobili.esportaJson(stanzaSt, CP_VERSIONE), null, 1), 'application/json');
     bo.onclick = () => scaricaFile('camera-perfetta-stanza-' + CP.adesso().slice(0, 10) + '.obj', Mobili.esportaObj(stanzaSt), 'text/plain');
     az.append(bj, bo); e.appendChild(az);
