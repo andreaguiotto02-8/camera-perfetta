@@ -16,21 +16,38 @@
 </head>
 <body>
 <header class="top">
-  <span class="logo">Camera Perfetta</span><span class="v num" id="versione"></span>
-  <nav id="menuPc"></nav>
-  <button class="imp" id="apriStorico" data-pag="storico" aria-label="Storico e copia di sicurezza">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>
+  <button class="ind" id="indietro" aria-label="Indietro" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
   </button>
-  <button class="imp" id="apriImpostazioni" aria-label="Impostazioni">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+  <h1 id="titolo">Dov'è?</h1>
+  <button class="ind" id="aiuto" aria-label="Come funziona">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 114 2c-.9.6-1.500 1-1.500 2.200M12 17h.01"/></svg>
   </button>
 </header>
 <main>
   <div id="avvisi"></div>
 
-  <!-- DOV'E' -->
-  <section class="pagina attiva" id="p-dove">
-    <input type="text" id="cerca" placeholder="Cerca un oggetto o una zona (anche dettato)" autocomplete="off">
+  <!-- HOME: cercare «dov'è…?» è la cosa che si fa di più -->
+  <section class="pagina attiva" id="p-home">
+    <input type="text" id="cercaHome" class="cerca-grande" placeholder="Cerca un oggetto" aria-label="Cerca un oggetto" autocomplete="off" enterkeyhint="search">
+    <button class="pri grande" id="cercaVai">Cerca</button>
+    <p class="nota" id="notaHome">Scrivilo o dettalo con la tastiera. Vuoto: vedi tutto.</p>
+    <div id="homeVuoto"></div>
+    <div class="tessere">
+      <button class="tessera" data-pag="voce" data-t="tessera-spostato">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg><span>Ho spostato una cosa</span></button>
+      <button class="tessera" data-pag="foto" data-t="tessera-foto">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg><span>Fai una foto</span></button>
+      <button class="tessera" data-pag="piano" data-t="tessera-ordine">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span>Metti in ordine</span></button>
+      <button class="tessera" data-pag="guardaroba" data-t="tessera-guardaroba">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9V8c0-1 2-1.300 2-3a2 2 0 10-4 0M12 9l-8.500 6.500c-1 .8-.5 2.500.8 2.500h15.400c1.300 0 1.800-1.700.8-2.500z"/></svg><span>Guardaroba</span></button>
+    </div>
+  </section>
+
+  <!-- COSA RICORDO (risultati della ricerca) -->
+  <section class="pagina" id="p-dove">
+    <input type="text" id="cerca" placeholder="Cerca un oggetto o una zona" aria-label="Cerca un oggetto o una zona" autocomplete="off">
     <div id="elenco"></div>
   </section>
 
@@ -40,18 +57,17 @@
     <div id="gPersi"></div>
     <div id="gIntro"></div>
     <div class="gfiltri">
-      <input type="text" id="gCerca" placeholder="Cerca per nome" autocomplete="off">
+      <input type="text" id="gCerca" placeholder="Cerca per nome" aria-label="Cerca un vestito per nome" autocomplete="off">
       <select id="gTipo" aria-label="Filtra per tipo"></select>
     </div>
     <div id="gAzioni" class="az gazioni"></div>
     <div id="gElenco"></div>
     <details class="det">
       <summary>Copia di sicurezza</summary>
-      <p class="nota">La copia contiene tutta l'app, vestiti e foto compresi. «Rimetti» aggiunge solo quello che manca.</p>
+      <p class="nota">La copia contiene tutta l'app, vestiti e foto compresi.</p>
       <div class="az"><button id="gScarica">Scarica una copia</button><button id="gRimetti">Rimetti da una copia</button></div>
     </details>
-    <div id="gAvviso" class="gavviso" role="status" hidden></div>
-    <button class="pri fab" id="gNuovo">+ Nuovo vestito</button>
+    <button class="pri fab" id="gNuovo">Aggiungi un vestito</button>
     <div id="gBlocco" class="gblocco" hidden></div>
   </section>
 
@@ -66,18 +82,18 @@
   <!-- FOTO -->
   <section class="pagina" id="p-foto">
     <p class="sotto">Una parte della camera alla volta. La foto non viene salvata.</p>
-    <label class="btn pri grande" for="foto" style="width:100%">Scatta o scegli una foto</label>
+    <label class="btn pri primaria grande" for="foto" id="etFoto" style="width:100%">Scatta o scegli una foto</label>
     <input type="file" id="foto" accept="image/*" capture="environment">
     <img id="anteprima" alt="Foto della camera">
     <div id="esitoFoto"></div>
   </section>
 
-  <!-- VOCE -->
+  <!-- HO SPOSTATO -->
   <section class="pagina" id="p-voce">
     <p class="sotto">Scrivi o detta dove hai messo qualcosa.</p>
-    <textarea id="testoVoce" placeholder="Es. Ho messo il caricabatterie nel cassetto"></textarea>
+    <textarea id="testoVoce" placeholder="Es. Ho messo il caricabatterie nel cassetto" aria-label="Cosa hai spostato"></textarea>
     <div class="azioni-pagina">
-      <button class="pri grande" id="capisci">Aggiorna la memoria</button>
+      <button class="pri primaria grande" id="capisci">Aggiorna la memoria</button>
       <label class="btn" for="audio">Manda un vocale</label>
     </div>
     <input type="file" id="audio" accept="audio/*" capture>
@@ -85,17 +101,18 @@
     <div id="esitoVoce"></div>
   </section>
 
-  <!-- PIANO -->
+  <!-- METTI IN ORDINE (piano) -->
   <section class="pagina" id="p-piano">
     <div id="pianoVuoto">
-      <p class="sotto">Un piano passo passo per sistemare la camera. Non ti dice mai di buttare: decidi sempre tu.</p>
-      <input type="text" id="obiettivo" placeholder="Cosa vuoi ottenere? (facoltativo)">
+      <p class="sotto">Un piano passo passo. Non ti dice mai di buttare: decidi sempre tu.</p>
+      <input type="text" id="obiettivo" placeholder="Cosa vuoi ottenere? (facoltativo)" aria-label="Cosa vuoi ottenere">
       <div class="azioni-pagina"><button class="pri grande" id="faiPiano">Prepara il piano</button></div>
     </div>
+    <div id="pianoSenzaOggetti"></div>
     <div id="pianoVista"></div>
   </section>
 
-  <!-- STORICO -->
+  <!-- STORICO E COPIA -->
   <section class="pagina" id="p-storico">
     <h2>Copia di sicurezza</h2>
     <div id="statoCopia" class="nota"></div>
@@ -105,16 +122,69 @@
       <label class="btn" for="fileCopia">Rimetti da una copia</label>
     </div>
     <input type="file" id="fileCopia" accept=".json,application/json">
-    <p class="nota">"Rimetti" aggiunge solo quello che manca: non cancella mai niente.</p>
+    <p class="nota">«Rimetti» aggiunge solo quello che manca: non cancella mai niente.</p>
     <div id="esitoCopia"></div>
     <h2>Spostamenti</h2>
     <div id="eventi"></div>
+  </section>
+
+  <!-- ALTRO -->
+  <section class="pagina" id="p-altro">
+    <button class="riga" data-az="tutorial" data-t="altro-come-funziona">Come funziona<span>›</span></button>
+    <button class="riga" data-pag="novita" data-t="altro-novita">Novità<span><i class="pallino" id="pallinoRiga" hidden></i>›</span></button>
+    <button class="riga" data-pag="impostazioni" data-t="altro-impostazioni">Impostazioni<span>›</span></button>
+    <button class="riga" data-pag="storico" data-t="altro-storico">Storico e copia di sicurezza<span>›</span></button>
+    <button class="riga" data-pag="installa" data-t="altro-installa">Installa sul telefono<span>›</span></button>
+    <p class="nota centro num" id="versione"></p>
+  </section>
+
+  <!-- IMPOSTAZIONI -->
+  <section class="pagina" id="p-impostazioni">
+    <h2>Chiave di Gemini</h2>
+    <p class="sotto" id="statoChiave"></p>
+    <input type="password" id="campoChiave" placeholder="Incolla qui la chiave" aria-label="Chiave di Gemini" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="azioni-pagina">
+      <button class="pri" id="salvaChiave">Salva e prova</button>
+      <a class="btn" id="creaChiave" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crea la chiave (gratis)</a>
+      <button class="ko" id="togliChiave">Togli la chiave</button>
+    </div>
+    <div id="esitoChiave"></div>
+    <p class="nota">La chiave resta solo su questo telefono. Serve a leggere le foto e i messaggi.</p>
+    <p class="nota" id="statoMemoria"></p>
+  </section>
+
+  <!-- INSTALLA -->
+  <section class="pagina" id="p-installa">
+    <div class="stato-vuoto">
+      <div class="ico" aria-hidden="true">📲</div>
+      <p id="installaTesto"></p>
+      <button class="pri" id="installa" hidden>Installa</button>
+    </div>
+  </section>
+
+  <!-- NOVITA' -->
+  <section class="pagina" id="p-novita">
+    <div id="elencoNovita"></div>
   </section>
 </main>
 
 <nav class="barra" id="menuTel" aria-label="Menu"></nav>
 
 <datalist id="zoneNote"></datalist>
+
+<div id="toast" role="status" aria-live="polite" hidden><span id="toastTesto"></span><button id="toastAnnulla">Annulla</button></div>
+
+<!-- Primo avvio: 3 schede -->
+<div class="velo" id="tutorial" hidden>
+  <div class="card fg" role="dialog" aria-modal="true" aria-label="Come funziona">
+    <div class="ico" id="tIco" aria-hidden="true"></div>
+    <h2 id="tTit"></h2>
+    <p id="tTxt"></p>
+    <div class="punti" id="tPunti"></div>
+    <button class="pri" id="tAvanti">Avanti</button>
+    <button id="tSalta">Salta</button>
+  </div>
+</div>
 
 <!-- Nuovo vestito / modifica -->
 <div class="velo" id="gScheda" hidden>
@@ -129,7 +199,7 @@
       <input type="file" id="gfGalleria" accept="image/*">
       <img id="gfAnteprima" alt="Foto del vestito" hidden>
       <p class="nota" id="gfEsito" role="status"></p>
-      <input type="text" id="gfNome" placeholder="Nome (es. felpa nera)" autocomplete="off" maxlength="60">
+      <input type="text" id="gfNome" placeholder="Nome (es. felpa nera)" aria-label="Nome del vestito" autocomplete="off" maxlength="60">
       <h3>Tipo</h3>
       <div id="gfTipi" class="chips"></div>
       <h3>Dov'è</h3>
@@ -145,46 +215,11 @@
   </div>
 </div>
 
-<!-- Impostazioni -->
-<div class="velo" id="impostazioni" hidden>
-  <div class="card" role="dialog" aria-modal="true" aria-labelledby="titoloImp">
-    <h2 id="titoloImp">Impostazioni</h2>
-    <div class="corpo">
-      <h3>Chiave di Gemini</h3>
-      <p class="nota" id="statoChiave"></p>
-      <div class="riga-chiave">
-        <input type="password" id="campoChiave" placeholder="Incolla qui la chiave" autocomplete="off" autocapitalize="off" spellcheck="false">
-      </div>
-      <div class="az">
-        <button class="pri" id="salvaChiave">Salva e prova</button>
-        <button class="ko" id="togliChiave">Togli la chiave</button>
-      </div>
-      <div id="esitoChiave"></div>
-      <p class="nota">La chiave resta solo su questo telefono: non va mai su internet tranne che a Gemini, per leggere le foto e i messaggi.</p>
-      <h3>App</h3>
-      <div class="az">
-        <button id="installa" hidden>Installa sul telefono</button>
-        <button id="vediNovita">Novità</button>
-      </div>
-      <p class="nota" id="statoMemoria"></p>
-    </div>
-    <button class="pri grande" id="chiudiImpostazioni">Fatto</button>
-  </div>
-</div>
-
-<!-- Novita' -->
-<div class="velo" id="novita" hidden>
-  <div class="card" role="dialog" aria-modal="true">
-    <h2>Novità <span class="mu num" id="novitaVersione"></span></h2>
-    <ul id="elencoNovita"></ul>
-    <button class="pri grande" id="okNovita">Ok, ho capito</button>
-  </div>
-</div>
-
 <script src="logica.js"></script>
 <script src="mobili.js"></script>
 <script src="dati.js"></script>
 <script src="gemini.js"></script>
+<script src="misura.js"></script>
 <script src="app.js"></script>
 <script src="stanza.js"></script>
 <script src="guardaroba.js"></script>
