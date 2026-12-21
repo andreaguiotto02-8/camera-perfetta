@@ -26,6 +26,7 @@
 </header>
 <main>
   <div id="avvisi"></div>
+  <div id="avvisoRiavvio"></div>
 
   <!-- HOME: cercare «dov'è…?» è la cosa che si fa di più -->
   <section class="pagina attiva" id="p-home">
@@ -82,8 +83,11 @@
   <!-- FOTO -->
   <section class="pagina" id="p-foto">
     <p class="sotto">Una parte della camera alla volta. La foto non viene salvata.</p>
-    <label class="btn pri primaria grande" for="foto" id="etFoto" style="width:100%">Scatta o scegli una foto</label>
-    <input type="file" id="foto" accept="image/*" capture="environment">
+    <div class="dueb">
+      <button class="pri primaria grande" id="scattaFoto">Scatta una foto</button>
+      <label class="btn grande" for="foto" id="etFoto">Dalla galleria</label>
+    </div>
+    <input type="file" id="foto" accept="image/*">
     <img id="anteprima" alt="Foto della camera">
     <div id="esitoFoto"></div>
   </section>
@@ -192,10 +196,9 @@
     <h2 id="gfTitolo">Nuovo vestito</h2>
     <div class="corpo" id="gfCorpo">
       <div class="gdue">
-        <label class="btn" for="gfFotocamera">Scatta foto</label>
+        <button type="button" id="gfFotocamera">Scatta foto</button>
         <label class="btn" for="gfGalleria">Dalla galleria</label>
       </div>
-      <input type="file" id="gfFotocamera" accept="image/*" capture="environment">
       <input type="file" id="gfGalleria" accept="image/*">
       <img id="gfAnteprima" alt="Foto del vestito" hidden>
       <p class="nota" id="gfEsito" role="status"></p>
@@ -220,6 +223,7 @@
 <script src="dati.js"></script>
 <script src="gemini.js"></script>
 <script src="misura.js"></script>
+<script src="camera.js"></script>
 <script src="app.js"></script>
 <script src="stanza.js"></script>
 <script src="guardaroba.js"></script>
