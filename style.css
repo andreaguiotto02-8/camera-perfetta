@@ -257,3 +257,13 @@ li.vestito.p-perso{border-left-color:var(--ye)!important}
 
 .riga-parte button{min-width:48px}
 [hidden]{display:none!important}
+
+/* Fotocamera dentro l'app (2.0.1) */
+.camera-piena{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column}
+.camera-piena video{flex:1 1 auto;min-height:0;width:100%;object-fit:cover;background:#000}
+.camera-barra{flex:0 0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:16px 16px calc(20px + env(safe-area-inset-bottom));background:#000}
+.camera-annulla{justify-self:start;min-width:96px}
+.camera-scatto{width:76px;height:76px;min-height:76px;padding:0;border-radius:50%;background:#fff;border:6px solid #ffffff66;background-clip:padding-box}
+.camera-scatto:disabled{opacity:.35}
+.camera-scatto:active{transform:scale(.92)}
+.dueb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
