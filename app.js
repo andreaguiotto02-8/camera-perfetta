@@ -1,10 +1,13 @@
 'use strict';
 // Camera Perfetta (app installabile). Tutto sta sul telefono: memoria, storico, piano.
 // Le foto e i vocali vanno solo a Gemini e non vengono salvati.
-const VERSIONE = '2.0.0';
+const VERSIONE = '2.0.1';
 window.CP_VERSIONE = VERSIONE;
 
 const NOVITA = [
+  { ver: '2.0.1', voci: [
+    'Le foto ora si scattano dentro l\'app: niente più errore "memoria insufficiente".'
+  ] },
   { ver: '2.0.0', voci: [
     'L\'app è rifatta come le altre. In basso: Home, Guardaroba, Stanza, Altro.',
     'In Home scrivi cosa cerchi e tocca «Cerca» (prima era «Dov\'è?»).',
@@ -155,6 +158,7 @@ let pila = [];
 function apri(pag, senzaImpilare) {
   if (!PAGINE[pag]) pag = 'home';
   paginaScelta = true;
+  $('avvisoRiavvio').innerHTML = '';
   if (AZIONI.includes(corrente) && corrente !== pag) Misura.abbandona();
   if (PRINCIPALI.includes(pag)) pila = [];
   else if (corrente && corrente !== pag && !senzaImpilare && pila[pila.length - 1] !== corrente) pila.push(corrente);
@@ -425,36 +429,123 @@ function mostraProposte(dove, oggetti, fonte, dopo) {
   });
 }
 
-// ---------- FOTO (parte da sola appena scegli la foto)
-$('foto').addEventListener('change', async () => {
-  const file = $('foto').files[0];
-  if (!file) return;
-  $('anteprima').src = URL.createObjectURL(file);
-  $('anteprima').style.display = 'block';
-  $('p-foto').classList.remove('con-proposte');
-  messaggio($('esitoFoto'), 'Sto guardando la foto...');
+// ---------- FOTO (parte da sola appena scatti o scegli la foto)
+// Se Android chiude l'app mentre si sceglie un file dalla galleria, al riavvio si torna qui con una riga calma.
+function ricordaSchermata() { try { sessionStorage.setItem('cp-schermata', corrente || 'home'); } catch (e) {} }
+function dimenticaSchermata() { try { sessionStorage.removeItem('cp-schermata'); } catch (e) {} }
+function proteggiGalleria(input) {
+  input.addEventListener('click', ricordaSchermata);
+  input.addEventListener('change', dimenticaSchermata);
+  input.addEventListener('cancel', dimenticaSchermata);
+}
+// L'app e' tornata in primo piano senza essere stata ricaricata: la schermata salvata non serve piu'.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(dimenticaSchermata, 1500); });
+proteggiGalleria($('foto'));
+
+// Fotocamera dell'app; se manca o il permesso e' negato: messaggio breve e scelta di un file (senza «capture»).
+async function scattaOppureGalleria(dove, galleria, lato) {
+  try { return await Fotocamera.scatta(lato); }
+  catch (e) {
+    dove(e.message + ' Scegli una foto dalla galleria.');
+    try { galleria.click(); } catch (x) {}
+    return null;
+  }
+}
+function mostraAnteprima(base64) {
+  const img = $('anteprima'), vecchio = img.src;
+  img.src = 'data:image/jpeg;base64,' + base64;
+  if (vecchio && vecchio.startsWith('blob:')) URL.revokeObjectURL(vecchio);
+  img.style.display = 'block';
+}
+async function analizzaFotoPronta(base64) {
+  mostraAnteprima(base64);
   try {
     await ricarica();
-    const immagine = await rimpicciolisci(file, 1600);
-    const lista = await Gemini.analizzaFoto(immagine, 'image/jpeg', memoria);
+    const lista = await Gemini.analizzaFoto(base64, 'image/jpeg', memoria);
     mostraProposte($('esitoFoto'), CP.pulisciOggetti(lista, zoneNote()), 'foto');
   } catch (e) { messaggio($('esitoFoto'), messaggioErrore(e)); }
-  $('foto').value = '';
+}
+$('scattaFoto').addEventListener('click', async () => {
+  const base64 = await scattaOppureGalleria(t => messaggio($('esitoFoto'), t), $('foto'), 1600);
+  if (!base64) return;
+  $('p-foto').classList.remove('con-proposte');
+  messaggio($('esitoFoto'), 'Sto guardando la foto...');
+  await analizzaFotoPronta(base64);
 });
-function rimpicciolisci(file, latoMassimo) {
+$('foto').addEventListener('change', async () => {
+  const file = $('foto').files[0];
+  $('foto').value = '';
+  if (!file) return;
+  $('p-foto').classList.remove('con-proposte');
+  messaggio($('esitoFoto'), 'Sto guardando la foto...');
+  let base64;
+  try { base64 = await rimpicciolisci(file, 1600); }
+  catch (e) { messaggio($('esitoFoto'), e.message); return; }
+  await analizzaFotoPronta(base64);
+});
+
+// Lettura veloce delle misure di un JPEG/PNG (senza decodificarlo) per ridimensionare gia' in lettura.
+async function misureImmagine(file) {
+  try {
+    const b = new DataView(await file.slice(0, 262144).arrayBuffer());
+    if (b.getUint32(0) === 0x89504e47) return { l: b.getUint32(16), a: b.getUint32(20) };
+    if (b.getUint16(0) !== 0xffd8) return null;
+    let p = 2;
+    while (p + 9 < b.byteLength) {
+      if (b.getUint8(p) !== 0xff) { p++; continue; }
+      const m = b.getUint8(p + 1);
+      if (m === 0xff) { p++; continue; }
+      if ((m >= 0xc0 && m <= 0xcf) && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { a: b.getUint16(p + 5), l: b.getUint16(p + 7) };
+      if (m === 0xd8 || (m >= 0xd0 && m <= 0xd7) || m === 0x01) { p += 2; continue; }
+      p += 2 + b.getUint16(p + 2);
+    }
+  } catch (e) {}
+  return null;
+}
+function tela2jpeg(tela) {
+  const base64 = tela.toDataURL('image/jpeg', 0.85).split(',')[1];
+  tela.width = 0; tela.height = 0; // libera la memoria della tela
+  return base64;
+}
+async function rimpicciolisci(file, latoMassimo) {
+  // Meno memoria: dove c'e' createImageBitmap la foto grande viene ridotta mentre si legge (mai tutta in memoria).
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const mis = await misureImmagine(file);
+      if (mis && mis.l > 0 && mis.a > 0) {
+        const opz = {};
+        if (Math.max(mis.l, mis.a) > latoMassimo) {
+          // un solo lato indicato: l'altro segue in proporzione (anche se la foto e' ruotata)
+          if (mis.l >= mis.a) opz.resizeWidth = latoMassimo; else opz.resizeHeight = latoMassimo;
+          opz.resizeQuality = 'medium';
+        }
+        const bmp = await createImageBitmap(file, opz);
+        try {
+          const scala = Math.min(1, latoMassimo / Math.max(bmp.width, bmp.height));
+          const tela = document.createElement('canvas');
+          tela.width = Math.max(1, Math.round(bmp.width * scala));
+          tela.height = Math.max(1, Math.round(bmp.height * scala));
+          tela.getContext('2d').drawImage(bmp, 0, 0, tela.width, tela.height);
+          return tela2jpeg(tela);
+        } finally { bmp.close(); }
+      }
+    } catch (e) { /* si usa il metodo di prima */ }
+  }
   return new Promise((ok, ko) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
-      const scala = Math.min(1, latoMassimo / Math.max(img.width, img.height));
-      const tela = document.createElement('canvas');
-      tela.width = Math.round(img.width * scala);
-      tela.height = Math.round(img.height * scala);
-      tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
-      URL.revokeObjectURL(url);
-      ok(tela.toDataURL('image/jpeg', 0.85).split(',')[1]);
+      try {
+        const scala = Math.min(1, latoMassimo / Math.max(img.width, img.height));
+        const tela = document.createElement('canvas');
+        tela.width = Math.round(img.width * scala);
+        tela.height = Math.round(img.height * scala);
+        tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+        ok(tela2jpeg(tela));
+      } catch (e) { ko(new Error('Non riesco a leggere questa foto. Prova con un\'altra.')); }
+      finally { URL.revokeObjectURL(url); img.src = ''; }
     };
-    img.onerror = () => ko(new Error('Non riesco a leggere questa foto. Prova con un\'altra.'));
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('Non riesco a leggere questa foto. Prova con un\'altra.')); };
     img.src = url;
   });
 }
@@ -753,8 +844,14 @@ window.addEventListener('error', () => Misura.errore('js'));
     if (!vista) localStorage.setItem('cp-novita', vuota ? VERSIONE : '1.2.0');
     primaApertura = !localStorage.getItem('cp-tutorial');
   } catch (e) {}
-  const inizio = location.hash.slice(1);
+  // Android puo' aver chiuso l'app mentre si sceglieva un file: si torna dove si era, con una riga calma.
+  let ripresa = '';
+  try { ripresa = sessionStorage.getItem('cp-schermata') || ''; sessionStorage.removeItem('cp-schermata'); } catch (e) {}
+  if (ripresa && !PAGINE[ripresa]) ripresa = 'home';
+  const inizio = ripresa || location.hash.slice(1);
+  const giaToccata = paginaScelta;
   if (!paginaScelta) apri(PAGINE[inizio] ? inizio : 'home');
+  if (ripresa && !giaToccata) messaggio($('avvisoRiavvio'), 'Il telefono ha chiuso l\'app per liberare memoria. Riprova: ora la foto si fa dentro l\'app.');
   aggiornaPallino();
   if (primaApertura) mostraTutorial(0);   // al primo avvio: 3 schede, con «Salta»
 })();
