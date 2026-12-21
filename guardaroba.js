@@ -313,22 +313,34 @@
     input.value = '';
     if (!file || !scheda) return;
     const mia = scheda, giro = ++mia.giro;
-    const ancora = () => scheda === mia && mia.giro === giro; // la scheda puo' essere stata chiusa o la foto cambiata
     try {
-      const base64 = await rimpicciolisci(file, 480);
-      if (!ancora()) return;
-      mia.nuovaFoto = 'data:image/jpeg;base64,' + base64;
-      mostraAnteprima();
-      if (!Gemini.chiave() || (mia.toccatoNome && mia.toccatoTipo)) return;
-      $('gfEsito').textContent = 'Guardo la foto...';
-      const r = await Gemini.vestitoDaFoto(base64, TIPI);
-      if (!ancora()) return;
-      if (!mia.toccatoNome && r.nome) $('gfNome').value = r.nome;
-      if (!mia.toccatoTipo && r.tipo) { mia.tipo = r.tipo; disegnaScelte(); }
-      $('gfEsito').textContent = r.nome || r.tipo ? 'Proposti dalla foto: cambia quello che non va.' : '';
+      await fotoPronta(mia, giro, await rimpicciolisci(file, 480));
     } catch (e) {
-      if (ancora()) $('gfEsito').textContent = e.codice ? 'Non riesco a proporre il nome: scrivilo tu.' : e.message;
+      if (scheda === mia && mia.giro === giro) $('gfEsito').textContent = e.codice ? 'Non riesco a proporre il nome: scrivilo tu.' : e.message;
     }
+  }
+  // Foto della fotocamera dell'app (stessa funzione della pagina Foto): gia' ridotta a 480 come le foto dei vestiti.
+  async function scattaVestito() {
+    if (!scheda) return;
+    const mia = scheda;
+    const base64 = await scattaOppureGalleria(t => { if (scheda === mia) $('gfEsito').textContent = t; }, $('gfGalleria'), 480);
+    if (!base64 || scheda !== mia) return;
+    const giro = ++mia.giro;
+    try { await fotoPronta(mia, giro, base64); }
+    catch (e) { if (scheda === mia && mia.giro === giro) $('gfEsito').textContent = e.codice ? 'Non riesco a proporre il nome: scrivilo tu.' : e.message; }
+  }
+  async function fotoPronta(mia, giro, base64) {
+    const ancora = () => scheda === mia && mia.giro === giro; // la scheda puo' essere stata chiusa o la foto cambiata
+    if (!ancora()) return;
+    mia.nuovaFoto = 'data:image/jpeg;base64,' + base64;
+    mostraAnteprima();
+    if (!Gemini.chiave() || (mia.toccatoNome && mia.toccatoTipo)) return;
+    $('gfEsito').textContent = 'Guardo la foto...';
+    const r = await Gemini.vestitoDaFoto(base64, TIPI);
+    if (!ancora()) return;
+    if (!mia.toccatoNome && r.nome) $('gfNome').value = r.nome;
+    if (!mia.toccatoTipo && r.tipo) { mia.tipo = r.tipo; disegnaScelte(); }
+    $('gfEsito').textContent = r.nome || r.tipo ? 'Proposti dalla foto: cambia quello che non va.' : '';
   }
 
   function nomeAutomatico(tipo) {
@@ -384,7 +396,8 @@
   $('gCerca').addEventListener('input', disegna);
   $('gTipo').addEventListener('change', disegna);
   $('gNuovo').onclick = () => apriScheda(null);
-  $('gfFotocamera').addEventListener('change', () => fotoScelta($('gfFotocamera')));
+  $('gfFotocamera').addEventListener('click', scattaVestito);
+  proteggiGalleria($('gfGalleria'));
   $('gfGalleria').addEventListener('change', () => fotoScelta($('gfGalleria')));
   $('gfNome').addEventListener('input', () => { if (scheda) scheda.toccatoNome = true; });
   $('gfNome').addEventListener('keydown', e => { if (e.key === 'Enter') salva(false); });
