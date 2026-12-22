@@ -1,10 +1,13 @@
 'use strict';
 // Camera Perfetta (app installabile). Tutto sta sul telefono: memoria, storico, piano.
 // Le foto e i vocali vanno solo a Gemini e non vengono salvati.
-const VERSIONE = '2.0.1';
+const VERSIONE = '2.0.2';
 window.CP_VERSIONE = VERSIONE;
 
 const NOVITA = [
+  { ver: '2.0.2', voci: [
+    'Anche in Stanza, «Foto» e «Vocale» ora funzionano dentro l\'app.'
+  ] },
   { ver: '2.0.1', voci: [
     'Le foto ora si scattano dentro l\'app: niente più errore "memoria insufficiente".'
   ] },
