@@ -267,3 +267,8 @@ li.vestito.p-perso{border-left-color:var(--ye)!important}
 .camera-scatto:disabled{opacity:.35}
 .camera-scatto:active{transform:scale(.92)}
 .dueb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* Registratore vocale dentro l'app (2.0.2) */
+.voce-piena{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}
+.voce-testo{font-size:1.1rem}
+.voce-registra{min-width:200px}
