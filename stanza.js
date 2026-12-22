@@ -411,10 +411,12 @@ const Stanza = (function () {
     const az = el('div', 'az');
     const ok = el('button', 'ok', 'Aggiungi'); ok.dataset.azione = 'aggiungi';
     const idFoto = 'foto-' + (pid || 'altro'), idVoce = 'voce-' + (pid || 'altro');
-    const fo = el('label', 'btn', 'Foto'); fo.setAttribute('for', idFoto);
-    const vo = el('label', 'btn', 'Vocale'); vo.setAttribute('for', idVoce);
-    const ff = el('input'); ff.type = 'file'; ff.accept = 'image/*'; ff.setAttribute('capture', 'environment'); ff.id = idFoto;
-    const fv = el('input'); fv.type = 'file'; fv.accept = 'audio/*'; fv.setAttribute('capture', ''); fv.id = idVoce;
+    const fo = el('button', 'btn', 'Foto'); fo.type = 'button'; fo.dataset.azione = 'foto';
+    const vo = el('button', 'btn', 'Vocale'); vo.type = 'button'; vo.dataset.azione = 'vocale';
+    // Scelta file di riserva (non apre mai la fotocamera esterna): si apre solo se fotocamera o microfono dell'app non si possono usare.
+    const ff = el('input'); ff.type = 'file'; ff.accept = 'image/*'; ff.id = idFoto;
+    const fv = el('input'); fv.type = 'file'; fv.accept = 'audio/*'; fv.id = idVoce;
+    proteggiGalleria(ff); proteggiGalleria(fv);
     az.append(ok, fo, vo);
     const esito = el('div'); esito.dataset.proposte = pid || 'altro';
     d.append(i, az, ff, fv, esito);
@@ -431,27 +433,52 @@ const Stanza = (function () {
     ok.onclick = aggiungi;
     i.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); aggiungi(); } });
 
-    ff.addEventListener('change', async () => {
-      const file = ff.files[0]; if (!file) return;
+    // Foto pronta (dalla fotocamera dell'app o dalla scelta file): stessa misura di sempre, 1280.
+    const analizzaFoto = async immagine => {
       messaggio(esito, 'Sto guardando la foto...');
       try {
         await ricarica();
-        const immagine = await rimpicciolisci(file, 1280);
         const nomi = await Gemini.contenutoDaFoto(immagine, 'image/jpeg', m.nome, p ? p.nome : '');
         proponi(esito, nomi.map(o => o.nome), m, pid, 'foto', '');
       } catch (e) { messaggio(esito, messaggioErrore(e)); }
-      ff.value = '';
-    });
-    fv.addEventListener('change', async () => {
-      const file = fv.files[0]; if (!file) return;
+    };
+    // Vocale pronto (dal registratore dell'app o dalla scelta file): stesso punto di arrivo di prima.
+    const analizzaVocale = async (audio, tipo) => {
       messaggio(esito, 'Sto ascoltando il vocale...');
       try {
         await ricarica();
-        const audio = await new Promise(ris => { const r = new FileReader(); r.onload = () => ris(String(r.result).split(',')[1]); r.readAsDataURL(file); });
-        const r = await Gemini.contenutoDaMessaggio('', audio, file.type || 'audio/mp4', m.nome, p ? p.nome : '');
+        const r = await Gemini.contenutoDaMessaggio('', audio, tipo || 'audio/mp4', m.nome, p ? p.nome : '');
         proponi(esito, r.oggetti.map(o => o.nome), m, pid, 'voce', r.trascrizione);
       } catch (e) { messaggio(esito, messaggioErrore(e)); }
-      fv.value = '';
+    };
+    fo.addEventListener('click', async () => {
+      const base64 = await scattaOppureGalleria(t => messaggio(esito, t), ff, 1280);
+      if (base64) await analizzaFoto(base64);
+    });
+    vo.addEventListener('click', async () => {
+      let r;
+      try { r = await Registratore.registra(); }
+      catch (e) {
+        messaggio(esito, e.message + ' Scegli un vocale dai file.');
+        try { fv.click(); } catch (x) {}
+        return;
+      }
+      if (r) await analizzaVocale(r.base64, r.tipo);
+    });
+    ff.addEventListener('change', async () => {
+      const file = ff.files[0]; if (!file) return;
+      let immagine;
+      try { immagine = await rimpicciolisci(file, 1280); } catch (e) { messaggio(esito, messaggioErrore(e)); ff.value = ''; return; }
+      ff.value = '';
+      await analizzaFoto(immagine);
+    });
+    fv.addEventListener('change', async () => {
+      const file = fv.files[0]; if (!file) return;
+      let audio;
+      try { audio = await new Promise((ris, rif) => { const r = new FileReader(); r.onload = () => ris(String(r.result).split(',')[1]); r.onerror = rif; r.readAsDataURL(file); }); }
+      catch (e) { messaggio(esito, messaggioErrore(e)); fv.value = ''; return; }
+      const tipo = file.type; fv.value = '';
+      await analizzaVocale(audio, tipo);
     });
     return d;
   }
