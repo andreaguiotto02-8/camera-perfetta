@@ -272,3 +272,7 @@ li.vestito.p-perso{border-left-color:var(--ye)!important}
 .voce-piena{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}
 .voce-testo{font-size:1.1rem}
 .voce-registra{min-width:200px}
+
+.rc-spunta{display:flex;gap:10px;align-items:center;margin:14px 0;font-size:16px;line-height:1.35}
+.rc-spunta input{width:24px;height:24px;flex:none}
+#rcCancella:disabled{opacity:.45}

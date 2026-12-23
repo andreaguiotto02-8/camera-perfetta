@@ -168,6 +168,21 @@
   const ultimaCopiaScaricata = () => { try { return localStorage.getItem(LS_COPIA) || ''; } catch (e) { return ''; } };
   const segnaCopiaScaricata = () => { try { localStorage.setItem(LS_COPIA, CP.adesso()); } catch (e) {} };
 
-  g.Dati = { vestiti, fotoVestiti, aggiungiVestiti, eventi, layout, aggiungiLayout, leggiPiano, pianiVecchi, copiaCompleta, aggiungiEventi, salvaPiano, aggiornaPiano, numeroCopieGiorno,
+  // «Ricomincia da capo» (2.0.3): l'UNICO punto dove si cancella. Lo chiama solo il tasto in Altro, dopo la copia scaricata
+  // e la doppia conferma di Otto. Cancella solo l'archivio di QUESTA app (nome 'camera-perfetta'): le altre app dello
+  // stesso sito hanno archivi con altri nomi e non si toccano. Dentro c'erano anche le copie del giorno, quindi i dati
+  // vecchi non tornano da soli: tornano solo se Otto rimette una copia scaricata.
+  async function cancellaTutto() {
+    if (dbPronto) { try { (await dbPronto).close(); } catch (e) {} dbPronto = null; }
+    await new Promise((ok, ko) => {
+      const r = indexedDB.deleteDatabase(NOME_DB);
+      r.onsuccess = () => ok();
+      r.onerror = () => ko(new Error('Non sono riuscito a cancellare. Chiudi e riapri l\'app, poi riprova.'));
+      r.onblocked = () => ko(new Error('Camera Perfetta è aperta anche in un\'altra finestra: chiudila e riprova.'));
+    });
+    try { localStorage.removeItem(LS_COPIA); } catch (e) {}
+  }
+
+  g.Dati = { cancellaTutto, vestiti, fotoVestiti, aggiungiVestiti, eventi, layout, aggiungiLayout, leggiPiano, pianiVecchi, copiaCompleta, aggiungiEventi, salvaPiano, aggiornaPiano, numeroCopieGiorno,
     chiediMemoriaStabile, ultimaCopiaScaricata, segnaCopiaScaricata };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

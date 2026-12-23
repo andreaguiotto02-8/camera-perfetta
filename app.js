@@ -1,10 +1,13 @@
 'use strict';
 // Camera Perfetta (app installabile). Tutto sta sul telefono: memoria, storico, piano.
 // Le foto e i vocali vanno solo a Gemini e non vengono salvati.
-const VERSIONE = '2.0.2';
+const VERSIONE = '2.0.3';
 window.CP_VERSIONE = VERSIONE;
 
 const NOVITA = [
+  { ver: '2.0.3', voci: [
+    'In Altro c\'è «Ricomincia da capo»: prima scarichi una copia, poi cancelli tutto e riparti. La chiave di Gemini resta.'
+  ] },
   { ver: '2.0.2', voci: [
     'Anche in Stanza, «Foto» e «Vocale» ora funzionano dentro l\'app.'
   ] },
@@ -143,11 +146,11 @@ const icone = {
 const PAGINE = {
   home: ['Dov\'è?', 'home'], guardaroba: ['Guardaroba', 'guardaroba'], stanza: ['Stanza', 'stanza'], altro: ['Altro', 'altro'],
   dove: ['Cosa ricordo', 'home'], foto: ['Fai una foto', 'home'], voce: ['Ho spostato', 'home'], piano: ['Metti in ordine', 'home'],
-  storico: ['Storico e copia', 'altro'], impostazioni: ['Impostazioni', 'altro'], installa: ['Installa', 'altro'], novita: ['Novità', 'altro']
+  storico: ['Storico e copia', 'altro'], impostazioni: ['Impostazioni', 'altro'], installa: ['Installa', 'altro'], novita: ['Novità', 'altro'], ricomincia: ['Ricomincia da capo', 'altro']
 };
 const PRINCIPALI = ['home', 'guardaroba', 'stanza', 'altro'];
-const PADRE = { dove: 'home', foto: 'home', voce: 'home', piano: 'home', storico: 'altro', impostazioni: 'altro', installa: 'altro', novita: 'altro' };
-const AZIONI = ['foto', 'voce', 'piano', 'impostazioni', 'storico']; // schermate dove si «fa» qualcosa (per la misura)
+const PADRE = { dove: 'home', foto: 'home', voce: 'home', piano: 'home', storico: 'altro', impostazioni: 'altro', installa: 'altro', novita: 'altro', ricomincia: 'altro' };
+const AZIONI = ['foto', 'voce', 'piano', 'impostazioni', 'storico', 'ricomincia']; // schermate dove si «fa» qualcosa (per la misura)
 for (const [id, nome] of [['home', 'Home'], ['guardaroba', 'Guardaroba'], ['stanza', 'Stanza'], ['altro', 'Altro']]) {
   const t = el('button', 'tab'); t.dataset.pag = id; t.dataset.t = 'barra-' + id;
   t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icone[id] + '</svg>';
@@ -184,6 +187,7 @@ function apri(pag, senzaImpilare) {
   if (pag === 'impostazioni') apriImpostazioni();
   if (pag === 'installa') mostraInstalla();
   if (pag === 'novita') mostraNovita();
+  if (pag === 'ricomincia') preparaRicomincia();
   if (pag === 'altro') { $('versione').textContent = 'Versione ' + VERSIONE; }
   mostraAvvisi();
   aggiornaPallino();
@@ -779,6 +783,54 @@ $('fileCopia').addEventListener('change', async () => {
     caricaStorico();
   } catch (e) { Misura.errore('ripristino'); messaggio($('esitoCopia'), (e instanceof SyntaxError || e.message === 'COPIA_NON_VALIDA') ? 'Questo file non è una copia di Camera Perfetta.' : e.message); }
   $('fileCopia').value = '';
+});
+
+// ---------- RICOMINCIA DA CAPO (2.0.3). LINEA ROSSA: lo storico si perde solo se lo decide Otto, e solo dopo una copia.
+// Passo 1: scarica la copia (questa volta, in questa pagina). Passo 2: spunta «la copia è nei Download».
+// Passo 3: «Cancella tutto» e un secondo tocco entro 6 secondi. Solo allora si cancella.
+let rcCopiaFatta = false, rcArmato = 0;
+function rcAggiorna() {
+  $('rcSpuntaRiga').hidden = !rcCopiaFatta;
+  $('rcCancella').disabled = !(rcCopiaFatta && $('rcSpunta').checked);
+  if ($('rcCancella').disabled) rcDisarma();
+}
+function rcDisarma() { clearTimeout(rcArmato); rcArmato = 0; $('rcCancella').textContent = '2. Cancella tutto'; }
+function preparaRicomincia() {
+  rcCopiaFatta = false; $('rcSpunta').checked = false;
+  $('rcEsitoCopia').innerHTML = ''; $('rcEsito').innerHTML = '';
+  rcAggiorna();
+}
+$('rcSpunta').addEventListener('change', rcAggiorna);
+$('rcCopia').addEventListener('click', () => aBottone($('rcCopia'), 'Preparo...', async () => {
+  try {
+    const f = await fileCopia();
+    // la copia deve rileggersi e contenere quello che c'e' ora, altrimenti non si va avanti
+    const letta = JSON.parse(await f.text());
+    if (!letta || !Array.isArray(letta.eventi) || letta.eventi.length !== (await Dati.eventi()).length) throw new Error('La copia non è venuta bene: non cancello niente. Riprova.');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    Dati.segnaCopiaScaricata();
+    rcCopiaFatta = true;
+    messaggio($('rcEsitoCopia'), 'Copia scaricata: ' + f.name + '. Controlla che sia nei Download, poi spunta qui sotto.', true);
+  } catch (e) { rcCopiaFatta = false; Misura.errore('copia'); messaggio($('rcEsitoCopia'), e.message); }
+  rcAggiorna();
+}));
+$('rcCancella').addEventListener('click', async () => {
+  if ($('rcCancella').disabled) return;
+  if (!rcArmato) {
+    $('rcCancella').textContent = 'Tocca ancora: cancello tutto';
+    rcArmato = setTimeout(rcDisarma, 6000);
+    return;
+  }
+  rcDisarma(); $('rcCancella').disabled = true;
+  messaggio($('rcEsito'), 'Cancello...');
+  try {
+    await Dati.cancellaTutto();
+    Misura.completa();
+    messaggio($('rcEsito'), 'Fatto: la memoria è vuota. Riparto da capo...', true);
+    setTimeout(() => { location.hash = 'home'; location.reload(); }, 1200);
+  } catch (e) { Misura.errore('ricomincia'); messaggio($('rcEsito'), e.message); rcAggiorna(); }
 });
 
 // ---------- Impostazioni (chiave di Gemini)

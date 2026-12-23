@@ -139,6 +139,7 @@
     <button class="riga" data-pag="impostazioni" data-t="altro-impostazioni">Impostazioni<span>›</span></button>
     <button class="riga" data-pag="storico" data-t="altro-storico">Storico e copia di sicurezza<span>›</span></button>
     <button class="riga" data-pag="installa" data-t="altro-installa">Installa sul telefono<span>›</span></button>
+    <button class="riga" data-pag="ricomincia" data-t="altro-ricomincia">Ricomincia da capo<span>›</span></button>
     <p class="nota centro num" id="versione"></p>
   </section>
 
@@ -164,6 +165,17 @@
       <p id="installaTesto"></p>
       <button class="pri" id="installa" hidden>Installa</button>
     </div>
+  </section>
+
+  <!-- RICOMINCIA DA CAPO -->
+  <section class="pagina" id="p-ricomincia">
+    <p class="sotto">Cancella tutto quello che l'app ricorda: oggetti, storico, piano, stanza e mobili, vestiti con le loro foto.</p>
+    <p class="nota">Restano la chiave di Gemini e le altre tue app. Prima si scarica una copia: se cambi idea, la rimetti da «Storico e copia».</p>
+    <div class="azioni-pagina"><button class="pri grande" id="rcCopia">1. Scarica la copia</button></div>
+    <div id="rcEsitoCopia"></div>
+    <label class="rc-spunta" id="rcSpuntaRiga" hidden><input type="checkbox" id="rcSpunta"> Ho controllato: la copia è nei Download del telefono</label>
+    <div class="azioni-pagina"><button class="ko grande" id="rcCancella" disabled>2. Cancella tutto</button></div>
+    <div id="rcEsito"></div>
   </section>
 
   <!-- NOVITA' -->
