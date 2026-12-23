@@ -137,6 +137,17 @@
     return lista.length;
   }
 
+  // Oggetti, vestiti ed elenchi in un colpo solo (rinominare un gruppo o un posto): o si salva tutto o niente.
+  async function aggiungiInsieme(righe) {
+    const dove = [['eventi', righe.eventi], ['guardaroba', righe.vestiti], ['layout', righe.layout]].filter(x => x[1] && x[1].length);
+    if (!dove.length) return;
+    await copiaDelGiorno();
+    const db = await apri();
+    const t = db.transaction(dove.map(x => x[0]), 'readwrite');
+    for (const [nome, lista] of dove) for (const e of lista) t.objectStore(nome).add(e);
+    await fineTransazione(t);
+  }
+
   async function salvaPiano(piano) {
     const db = await apri();
     const vecchio = await leggiPiano();
@@ -180,9 +191,9 @@
       r.onerror = () => ko(new Error('Non sono riuscito a cancellare. Chiudi e riapri l\'app, poi riprova.'));
       r.onblocked = () => ko(new Error('Camera Perfetta è aperta anche in un\'altra finestra: chiudila e riprova.'));
     });
-    try { localStorage.removeItem(LS_COPIA); } catch (e) {}
+    try { localStorage.removeItem(LS_COPIA); localStorage.removeItem('cp-ultimo'); } catch (e) {}
   }
 
-  g.Dati = { cancellaTutto, vestiti, fotoVestiti, aggiungiVestiti, eventi, layout, aggiungiLayout, leggiPiano, pianiVecchi, copiaCompleta, aggiungiEventi, salvaPiano, aggiornaPiano, numeroCopieGiorno,
+  g.Dati = { cancellaTutto, vestiti, fotoVestiti, aggiungiVestiti, eventi, layout, aggiungiLayout, aggiungiInsieme, leggiPiano, pianiVecchi, copiaCompleta, aggiungiEventi, salvaPiano, aggiornaPiano, numeroCopieGiorno,
     chiediMemoriaStabile, ultimaCopiaScaricata, segnaCopiaScaricata };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -207,11 +207,11 @@ li.vestito.p-perso{border-left-color:var(--ye)!important}
 .fab[hidden],.gblocco[hidden]{display:none!important}
 .gblocco{position:fixed;left:50%;transform:translateX(-50%);width:100%;bottom:calc(var(--barra-h) + env(safe-area-inset-bottom));z-index:6;max-width:480px;padding:8px 12px 12px;background:var(--pop);border-top:1px solid var(--ac)}
 .gblocco .nota{margin:0}
-#gScheda .card{width:100%;max-height:94vh;max-height:94dvh;overflow:hidden}
-#gScheda .corpo>*{margin-bottom:6px}
+#gScheda .card,#oScheda .card{width:100%;max-height:94vh;max-height:94dvh;overflow:hidden}
+#gScheda .corpo>*,#oScheda .corpo>*{margin-bottom:6px}
 #gScheda input[type=file]{display:none}
 .gdue{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#gScheda>.card>button,#gScheda>.card>.gdue{flex:0 0 auto;margin-top:8px}
+#gScheda>.card>button,#oScheda>.card>button,#gScheda>.card>.gdue{flex:0 0 auto;margin-top:8px}
 #gfAnteprima{display:block;max-width:100%;max-height:180px;margin:8px auto;border-radius:var(--r-l)}
 #gfAnteprima[hidden]{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -276,3 +276,29 @@ li.vestito.p-perso{border-left-color:var(--ye)!important}
 .rc-spunta{display:flex;gap:10px;align-items:center;margin:14px 0;font-size:16px;line-height:1.35}
 .rc-spunta input{width:24px;height:24px;flex:none}
 #rcCancella:disabled{opacity:.45}
+
+/* ===== v2.1.0: catalogo a mano (nome, gruppo, posto) ===== */
+#p-aggiungi .cerca-grande{margin-bottom:8px;scroll-margin-top:72px}
+#aSalva{width:100%;overflow-wrap:anywhere}
+#aEsito .banner{margin:8px 0 0}
+.aesito{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.aesito span{min-width:0;overflow-wrap:anywhere}
+.aesito button{margin:0;flex:none}
+.chips .chip{max-width:100%;overflow-wrap:anywhere}
+.cnuovo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;width:100%}
+.cnuovo .nota{grid-column:1/-1;margin:0}
+.cnuovo .nota:empty{display:none}
+#p-dove.attiva{padding-bottom:140px}
+.seg.scegli{margin:8px 0}
+.seg.scegli button.on{border-color:var(--ac);background:var(--ac-bg2)}
+.osez summary .pill{margin-left:10px}
+.osez>summary{overflow-wrap:anywhere}
+.osez ul.l>li{background:var(--pan2)}
+.origa{display:flex;align-items:center;gap:10px}
+.velo ul.l{list-style:none;padding:0}
+.emodifica{margin:0 0 12px;padding:10px 12px;border:1px solid var(--ac);border-radius:14px;display:flex;flex-direction:column;gap:8px}
+.emodifica .nota{margin:0}
+.emodifica .nota:empty{display:none}
+#p-elenchi .riga{overflow-wrap:anywhere}
+#p-elenchi .riga span{flex:none;font-size:16px}
+#p-elenchi .riga:disabled{opacity:.6}

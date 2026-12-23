@@ -252,7 +252,7 @@
   // Se prima del ripristino c'era solo la stanza di esempio (mai toccata), i suoi mobili finti non devono restare accanto a quelli veri
   // della copia: si tolgono dalla pianta (con eventi in piu', niente si cancella) e vale la stanza della copia.
   function riconciliaDopoRipristino(layoutPrima, mancanti, ora) {
-    const prima = layoutPrima || [];
+    const prima = (layoutPrima || []).filter(e => e.tipo !== 'elenco'); // gli elenchi di gruppi e posti non sono mobili
     if (!prima.length || !prima.every(e => e.fonte === 'esempio')) return [];
     if (!(mancanti || []).some(e => e.tipo === 'mobile-nuovo' || e.tipo === 'stanza')) return [];
     const extra = prima.filter(e => e.tipo === 'mobile-nuovo').map(e => eventoLayout('mobile-tolto', e.mobile, {}, 'ripristino', ora));
