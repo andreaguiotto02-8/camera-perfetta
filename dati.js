@@ -13,7 +13,7 @@
   function apri() {
     if (dbPronto) return dbPronto;
     dbPronto = new Promise((ok, ko) => {
-      const r = indexedDB.open(NOME_DB, 3);
+      const r = indexedDB.open(NOME_DB, 4);
       r.onupgradeneeded = () => {
         // Versione 1 (oggetti, piano, copie) e versione 2 (pianta e mobili): chi aveva gia' la 1 conserva tutto, si aggiunge solo "layout".
         const db = r.result;
@@ -34,6 +34,11 @@
           gr.createIndex('id', 'id', { unique: true });
         }
         if (!db.objectStoreNames.contains('fotoVestiti')) db.createObjectStore('fotoVestiti', { keyPath: 'id' });
+        // Versione 4 (posti e settori): si aggiunge solo il contenitore nuovo.
+        if (!db.objectStoreNames.contains('posti')) {
+          const po = db.createObjectStore('posti', { autoIncrement: true });
+          po.createIndex('id', 'id', { unique: true });
+        }
       };
       r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); dbPronto = null; }; ok(r.result); };
       r.onerror = () => { dbPronto = null; ko(new Error("Non riesco ad aprire la memoria del telefono. Chiudi e riapri l'app.")); };
@@ -53,6 +58,22 @@
   async function layout() {
     const db = await apri();
     return richiesta(db.transaction('layout').objectStore('layout').getAll());
+  }
+
+  // Posti e settori: righe che si aggiungono soltanto.
+  async function posti() {
+    const db = await apri();
+    return richiesta(db.transaction('posti').objectStore('posti').getAll());
+  }
+  async function aggiungiPosti(lista) {
+    lista = (lista || []).filter(Boolean);
+    if (!lista.length) return 0;
+    await copiaDelGiorno();
+    const db = await apri();
+    const t = db.transaction('posti', 'readwrite');
+    for (const e of lista) t.objectStore('posti').add(e);
+    await fineTransazione(t);
+    return lista.length;
   }
 
   // Guardaroba: righe che si aggiungono soltanto; le foto stanno a parte.
@@ -92,7 +113,7 @@
   // conFoto: le foto dei vestiti entrano nella copia che si scarica, non in quella di ogni giorno (peserebbe).
   async function copiaCompleta(conFoto) {
     const c = { app: 'camera-perfetta', versione: g.CP_VERSIONE || '', creata: CP.adesso(),
-      eventi: await eventi(), layout: await layout(), guardaroba: await vestiti(), piano: await leggiPiano(), pianiVecchi: await pianiVecchi() };
+      eventi: await eventi(), layout: await layout(), guardaroba: await vestiti(), posti: await posti(), piano: await leggiPiano(), pianiVecchi: await pianiVecchi() };
     if (conFoto) c.fotoVestiti = await fotoVestiti();
     return c;
   }
@@ -104,7 +125,7 @@
     const c = await richiesta(db.transaction('copie').objectStore('copie').get(giorno));
     if (c) return;
     const ev = await eventi();
-    if (!ev.length && !(await layout()).length && !(await vestiti()).length) return;
+    if (!ev.length && !(await layout()).length && !(await vestiti()).length && !(await posti()).length) return;
     const copia = await copiaCompleta(); // prima si prepara la copia, poi si apre la scrittura
     const t = db.transaction('copie', 'readwrite');
     t.objectStore('copie').add({ giorno, creata: CP.adesso(), copia });
@@ -135,17 +156,6 @@
     for (const e of lista) s.add(e);
     await fineTransazione(t);
     return lista.length;
-  }
-
-  // Oggetti, vestiti ed elenchi in un colpo solo (rinominare un gruppo o un posto): o si salva tutto o niente.
-  async function aggiungiInsieme(righe) {
-    const dove = [['eventi', righe.eventi], ['guardaroba', righe.vestiti], ['layout', righe.layout]].filter(x => x[1] && x[1].length);
-    if (!dove.length) return;
-    await copiaDelGiorno();
-    const db = await apri();
-    const t = db.transaction(dove.map(x => x[0]), 'readwrite');
-    for (const [nome, lista] of dove) for (const e of lista) t.objectStore(nome).add(e);
-    await fineTransazione(t);
   }
 
   async function salvaPiano(piano) {
@@ -179,21 +189,6 @@
   const ultimaCopiaScaricata = () => { try { return localStorage.getItem(LS_COPIA) || ''; } catch (e) { return ''; } };
   const segnaCopiaScaricata = () => { try { localStorage.setItem(LS_COPIA, CP.adesso()); } catch (e) {} };
 
-  // «Ricomincia da capo» (2.0.3): l'UNICO punto dove si cancella. Lo chiama solo il tasto in Altro, dopo la copia scaricata
-  // e la doppia conferma di Otto. Cancella solo l'archivio di QUESTA app (nome 'camera-perfetta'): le altre app dello
-  // stesso sito hanno archivi con altri nomi e non si toccano. Dentro c'erano anche le copie del giorno, quindi i dati
-  // vecchi non tornano da soli: tornano solo se Otto rimette una copia scaricata.
-  async function cancellaTutto() {
-    if (dbPronto) { try { (await dbPronto).close(); } catch (e) {} dbPronto = null; }
-    await new Promise((ok, ko) => {
-      const r = indexedDB.deleteDatabase(NOME_DB);
-      r.onsuccess = () => ok();
-      r.onerror = () => ko(new Error('Non sono riuscito a cancellare. Chiudi e riapri l\'app, poi riprova.'));
-      r.onblocked = () => ko(new Error('Camera Perfetta è aperta anche in un\'altra finestra: chiudila e riprova.'));
-    });
-    try { localStorage.removeItem(LS_COPIA); localStorage.removeItem('cp-ultimo'); } catch (e) {}
-  }
-
-  g.Dati = { cancellaTutto, vestiti, fotoVestiti, aggiungiVestiti, eventi, layout, aggiungiLayout, aggiungiInsieme, leggiPiano, pianiVecchi, copiaCompleta, aggiungiEventi, salvaPiano, aggiornaPiano, numeroCopieGiorno,
+  g.Dati = { posti, aggiungiPosti, vestiti,fotoVestiti, aggiungiVestiti, eventi, layout, aggiungiLayout, leggiPiano, pianiVecchi, copiaCompleta, aggiungiEventi, salvaPiano, aggiornaPiano, numeroCopieGiorno,
     chiediMemoriaStabile, ultimaCopiaScaricata, segnaCopiaScaricata };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
