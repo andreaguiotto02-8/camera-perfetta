@@ -30,58 +30,26 @@
 
   <!-- HOME: cercare «dov'è…?» è la cosa che si fa di più -->
   <section class="pagina attiva" id="p-home">
-    <input type="text" id="cercaHome" class="cerca-grande" placeholder="Nome, gruppo o posto" aria-label="Cerca per nome, gruppo o posto" autocomplete="off" enterkeyhint="search">
+    <input type="text" id="cercaHome" class="cerca-grande" placeholder="Cerca un oggetto" aria-label="Cerca un oggetto" autocomplete="off" enterkeyhint="search">
     <button class="pri grande" id="cercaVai">Cerca</button>
     <p class="nota" id="notaHome">Scrivilo o dettalo con la tastiera. Vuoto: vedi tutto.</p>
     <div id="homeVuoto"></div>
     <div class="tessere">
-      <button class="tessera" data-pag="aggiungi" data-t="tessera-aggiungi">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Aggiungi oggetti</span></button>
-      <button class="tessera" id="tuttiOggetti" data-pag="dove" data-t="tessera-oggetti">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"/></svg><span>I miei oggetti</span></button>
       <button class="tessera" data-pag="voce" data-t="tessera-spostato">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg><span>Ho spostato una cosa</span></button>
+      <button class="tessera" data-pag="foto" data-t="tessera-foto">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg><span>Fai una foto</span></button>
       <button class="tessera" data-pag="piano" data-t="tessera-ordine">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span>Metti in ordine</span></button>
+      <button class="tessera" data-pag="guardaroba" data-t="tessera-guardaroba">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9V8c0-1 2-1.300 2-3a2 2 0 10-4 0M12 9l-8.500 6.500c-1 .8-.5 2.500.8 2.500h15.400c1.300 0 1.800-1.700.8-2.500z"/></svg><span>Guardaroba</span></button>
     </div>
   </section>
 
-  <!-- I MIEI OGGETTI (elenco e risultati della ricerca) -->
+  <!-- COSA RICORDO (risultati della ricerca) -->
   <section class="pagina" id="p-dove">
-    <input type="text" id="cerca" placeholder="Cerca nome, gruppo o posto" aria-label="Cerca per nome, gruppo o posto" autocomplete="off">
-    <div id="oVista" class="seg scegli"></div>
-    <div id="oCompleta"></div>
+    <input type="text" id="cerca" placeholder="Cerca un oggetto o una zona" aria-label="Cerca un oggetto o una zona" autocomplete="off">
     <div id="elenco"></div>
-    <button class="pri fab" id="oNuovo">Aggiungi oggetti</button>
-  </section>
-
-  <!-- AGGIUNGI OGGETTI (a mano, tanti di fila) -->
-  <section class="pagina" id="p-aggiungi">
-    <input type="text" id="aNome" class="cerca-grande" placeholder="Nome dell'oggetto" aria-label="Nome dell'oggetto" autocomplete="off" maxlength="60" enterkeyhint="done">
-    <button class="pri grande" id="aSalva">Salva</button>
-    <div id="aEsito" role="status" aria-live="polite"></div>
-    <p class="nota" id="aGuida">Scegli gruppo e posto: restano scelti per i prossimi.</p>
-    <h3>Gruppo</h3>
-    <div id="aGruppi"></div>
-    <div id="aTipoBox" hidden><h3>Tipo di vestito</h3><div id="aTipi" class="chips"></div></div>
-    <h3>Posto</h3>
-    <div id="aPosti"></div>
-    <div id="aAppena"></div>
-    <div class="azioni-pagina">
-      <button data-pag="elenchi" data-t="aggiungi-elenchi">Cambia gruppi e posti</button>
-      <button data-pag="foto" data-t="aggiungi-foto">Fai una foto</button>
-    </div>
-  </section>
-
-  <!-- GRUPPI E POSTI -->
-  <section class="pagina" id="p-elenchi">
-    <p class="sotto">Tocca un nome per cambiarlo o toglierlo. Gli oggetti restano sempre.</p>
-    <div id="eCompleta"></div>
-    <button class="riga" data-pag="scambia" data-t="elenchi-scambia">Ho scambiato gruppi e posti<span>›</span></button>
-    <h2>Gruppi</h2>
-    <div id="eGruppi"></div>
-    <h2>Posti</h2>
-    <div id="ePosti"></div>
   </section>
 
   <!-- GUARDAROBA -->
@@ -90,7 +58,7 @@
     <div id="gPersi"></div>
     <div id="gIntro"></div>
     <div class="gfiltri">
-      <input type="text" id="gCerca" placeholder="Nome o posto" aria-label="Cerca un vestito per nome o posto" autocomplete="off">
+      <input type="text" id="gCerca" placeholder="Cerca per nome" aria-label="Cerca un vestito per nome" autocomplete="off">
       <select id="gTipo" aria-label="Filtra per tipo"></select>
     </div>
     <div id="gAzioni" class="az gazioni"></div>
@@ -104,32 +72,29 @@
     <div id="gBlocco" class="gblocco" hidden></div>
   </section>
 
-  <!-- GRUPPI E POSTI SCAMBIATI -->
-  <section class="pagina" id="p-scambia">
-    <p class="sotto">Spunta tutti i nomi finiti nella lista sbagliata, poi tocca «Sposta».</p>
-    <h2>Sono posti, non gruppi</h2>
-    <div id="sGruppi"></div>
-    <h2>Sono gruppi, non posti</h2>
-    <div id="sPosti"></div>
-    <div id="sBarra" class="gblocco" hidden>
-      <p class="nota" id="sAnteprima" role="status"></p>
-      <button class="pri grande" id="sSposta">Sposta</button>
+  <!-- POSTI E SETTORI (da Altro): settori, posti dentro i settori, cosa c'e' dentro -->
+  <section class="pagina" id="p-posti">
+    <p class="sotto">Settori (lego, modellini, altro...) e posti dentro (armadio, mensola alta...). Ogni cosa si aggiunge, niente si cancella.</p>
+    <div class="card">
+      <h2>Nuovo settore</h2>
+      <div class="riga-parte">
+        <input type="text" id="pNuovoSettore" placeholder="Es. Lego" aria-label="Nome del nuovo settore" autocomplete="off">
+        <button id="pAggiungiSettore">Aggiungi</button>
+      </div>
     </div>
-  </section>
-
-  <!-- DA COMPLETARE: cose senza gruppo o senza posto -->
-  <section class="pagina" id="p-completa">
-    <div id="cVuoto"></div>
-    <div id="cTutto">
-      <p class="sotto">Scegli le cose, poi il gruppo o il posto che manca.</p>
-      <button id="cTutti">Scegli tutte</button>
-      <div id="cElenco"></div>
-      <h3>Gruppo</h3>
-      <div id="cGruppi"></div>
-      <h3>Posto</h3>
-      <div id="cPosti"></div>
-      <div id="cBarra" class="gblocco" hidden><button class="pri grande" id="cSalva">Salva</button></div>
+    <div class="card">
+      <h2>Nuovo posto</h2>
+      <div class="riga-parte">
+        <select id="pSettoreDi" aria-label="Settore del nuovo posto"></select>
+      </div>
+      <div class="riga-parte">
+        <input type="text" id="pNuovoPosto" placeholder="Es. Armadio" aria-label="Nome del nuovo posto" autocomplete="off">
+        <button id="pAggiungiPosto" class="pri">Aggiungi</button>
+      </div>
     </div>
+    <div id="pEsito"></div>
+    <div id="pElenco"></div>
+    <div id="pDettaglio"></div>
   </section>
 
   <!-- STANZA (pianta dall'alto, mobili, cosa c'e' dentro) -->
@@ -197,9 +162,9 @@
     <button class="riga" data-az="tutorial" data-t="altro-come-funziona">Come funziona<span>›</span></button>
     <button class="riga" data-pag="novita" data-t="altro-novita">Novità<span><i class="pallino" id="pallinoRiga" hidden></i>›</span></button>
     <button class="riga" data-pag="impostazioni" data-t="altro-impostazioni">Impostazioni<span>›</span></button>
+    <button class="riga" data-pag="posti" data-t="altro-posti">Posti e settori<span>›</span></button>
     <button class="riga" data-pag="storico" data-t="altro-storico">Storico e copia di sicurezza<span>›</span></button>
     <button class="riga" data-pag="installa" data-t="altro-installa">Installa sul telefono<span>›</span></button>
-    <button class="riga" data-pag="ricomincia" data-t="altro-ricomincia">Ricomincia da capo<span>›</span></button>
     <p class="nota centro num" id="versione"></p>
   </section>
 
@@ -227,17 +192,6 @@
     </div>
   </section>
 
-  <!-- RICOMINCIA DA CAPO -->
-  <section class="pagina" id="p-ricomincia">
-    <p class="sotto">Cancella tutto quello che l'app ricorda: oggetti, storico, piano, stanza e mobili, vestiti con le loro foto.</p>
-    <p class="nota">Restano la chiave di Gemini e le altre tue app. Prima si scarica una copia: se cambi idea, la rimetti da «Storico e copia».</p>
-    <div class="azioni-pagina"><button class="pri grande" id="rcCopia">1. Scarica la copia</button></div>
-    <div id="rcEsitoCopia"></div>
-    <label class="rc-spunta" id="rcSpuntaRiga" hidden><input type="checkbox" id="rcSpunta"> Ho controllato: la copia è nei Download del telefono</label>
-    <div class="azioni-pagina"><button class="ko grande" id="rcCancella" disabled>2. Cancella tutto</button></div>
-    <div id="rcEsito"></div>
-  </section>
-
   <!-- NOVITA' -->
   <section class="pagina" id="p-novita">
     <div id="elencoNovita"></div>
@@ -262,26 +216,6 @@
   </div>
 </div>
 
-<!-- Scheda di un oggetto -->
-<div class="velo" id="oScheda" hidden>
-  <div class="card" role="dialog" aria-modal="true" aria-labelledby="ofTitolo">
-    <h2 id="ofTitolo">Modifica oggetto</h2>
-    <div class="corpo" id="ofCorpo">
-      <input type="text" id="ofNome" aria-label="Nome dell'oggetto" autocomplete="off" maxlength="60" enterkeyhint="done">
-      <h3>Gruppo</h3>
-      <div id="ofGruppi"></div>
-      <h3>Posto</h3>
-      <div id="ofPosti"></div>
-      <p class="nota" id="ofInfo"></p>
-      <details id="ofStoria" class="det"><summary>Dove è stato</summary><ul class="l" id="ofRighe"></ul></details>
-      <button class="ko" id="ofTogli">Togli dall'elenco</button>
-    </div>
-    <p class="nota" id="ofEsito" role="status"></p>
-    <button class="pri grande" id="ofSalva">Salva</button>
-    <button id="ofChiudi">Chiudi</button>
-  </div>
-</div>
-
 <!-- Nuovo vestito / modifica -->
 <div class="velo" id="gScheda" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="gfTitolo">
@@ -297,10 +231,8 @@
       <input type="text" id="gfNome" placeholder="Nome (es. felpa nera)" aria-label="Nome del vestito" autocomplete="off" maxlength="60">
       <h3>Tipo</h3>
       <div id="gfTipi" class="chips"></div>
-      <h3>Adesso è</h3>
+      <h3>Dov'è</h3>
       <div id="gfPosti" class="seg posti"></div>
-      <h3>Il suo posto</h3>
-      <div id="gfLuogo"></div>
       <details id="gfStoria" class="det"><summary>Dove è stato</summary><div id="gfRighe"></div></details>
       <button class="ko" id="gfTogli">Togli dal guardaroba</button>
     </div>
@@ -322,6 +254,7 @@
 <script src="app.js"></script>
 <script src="stanza.js"></script>
 <script src="guardaroba.js"></script>
-<script src="catalogo.js"></script>
+<script src="posti.js"></script>
+<script src="posti-pagina.js"></script>
 </body>
 </html>
