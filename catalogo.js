@@ -68,7 +68,7 @@
       b.onclick = () => cambia(nome);
       chips.appendChild(b);
     }
-    const nuovo = el('button', 'chip', '+ Nuovo'); nuovo.type = 'button'; nuovo.dataset.t = 'nuovo-' + quale;
+    const nuovo = el('button', 'chip', quale === 'gruppi' ? '+ Nuovo gruppo' : '+ Nuovo posto'); nuovo.type = 'button'; nuovo.dataset.t = 'nuovo-' + quale;
     chips.appendChild(nuovo); box.appendChild(chips);
     nuovo.onclick = () => {
       const r = rigaNuovo(quale, async nome => {
@@ -83,9 +83,16 @@
     i.type = 'text'; i.maxLength = 40; i.autocomplete = 'off'; i.enterKeyHint = 'done';
     i.placeholder = quale === 'gruppi' ? 'Nome del gruppo' : 'Nome del posto'; i.setAttribute('aria-label', i.placeholder);
     b.type = 'button'; b.dataset.t = 'aggiungi-' + quale;
+    let avvisato = ''; // lo stesso nome nell'altra lista di solito e' uno sbaglio: si chiede una volta
     const vai = async () => {
       const nome = pulisci(i.value, 40);
       if (!norm(nome)) { nota.textContent = 'Scrivi un nome.'; i.focus(); return; }
+      const altra = quale === 'gruppi' ? 'posti' : 'gruppi';
+      if (avvisato !== norm(nome) && elenco(altra).some(v => uguali(v, nome)) && !elenco(quale).some(v => uguali(v, nome))) {
+        avvisato = norm(nome);
+        nota.textContent = '«' + nome + '» è già tra i ' + altra + '. Se lo vuoi anche tra i ' + quale + ', tocca ancora «Aggiungi».';
+        return;
+      }
       b.disabled = true;
       try { await fai(nome); } catch (e) { nota.textContent = e.message; } finally { b.disabled = false; }
     };
@@ -253,6 +260,7 @@
     const box = $('elenco'), seg = $('oVista');
     seg.innerHTML = ''; box.innerHTML = '';
     const tutte = tutto(), domanda = $('cerca').value.trim();
+    tastoCompleta($('oCompleta')); $('oCompleta').hidden = !!domanda;
     seg.hidden = !tutte.length; $('oNuovo').hidden = !tutte.length;
     if (!tutte.length) {
       statoVuoto(box, '📝', 'Non c\'è ancora niente. Scrivi il nome, scegli gruppo e posto: fatto.', 'Aggiungi oggetti', () => apriAggiungi());
@@ -383,6 +391,7 @@
     fai();
   }
   function disegnaElenchi() {
+    tastoCompleta($('eCompleta'));
     for (const [quale, box] of [['gruppi', $('eGruppi')], ['posti', $('ePosti')]]) {
       box.innerHTML = '';
       const voci = elenco(quale), uno = quale === 'gruppi' ? 'gruppo' : 'posto';
@@ -425,5 +434,160 @@
     try { await ricarica(); disegnaElenchi(); } catch (e) { messaggio($('eGruppi'), e.message); }
   }
 
-  g.Catalogo = { carica, caricaAggiungi, caricaElenchi, apriAggiungi, aggiorna, elenco, scelta, tutto, postoVestito, GUARDAROBA };
+  // ---------- GRUPPI E POSTI SCAMBIATI: i nomi spuntati cambiano lista tutti insieme, con i loro oggetti
+  const spuntati = { gruppi: new Set(), posti: new Set() };
+  // Solo conti, non scrive niente. Per ogni oggetto:
+  // - gruppo e posto tutti e due sbagliati: si scambiano; - uno sbagliato e l'altro vuoto: passa dall'altra parte;
+  // - uno sbagliato e l'altro giusto: quello giusto resta, l'altro si svuota (il nome di prima resta scritto nello storico).
+  function calcolaScambio() {
+    const sb = (quale, nome) => !!nome && spuntati[quale].has(norm(nome));
+    const eventiNuovi = [], vestitiNuovi = [], vestitiPrima = [], conti = { sistemati: 0, senzaGruppo: 0, senzaPosto: 0 };
+    const ora = CP.adesso();
+    for (const o of oggetti()) {
+      const g0 = valoreOggetto(o, 'gruppi'), p0 = valoreOggetto(o, 'posti'), gNo = sb('gruppi', g0), pNo = sb('posti', p0);
+      if (!gNo && !pNo) continue;
+      const g1 = pNo && (gNo || !g0) ? p0 : gNo ? '' : g0, p1 = gNo && (pNo || !p0) ? g0 : pNo ? '' : p0;
+      if (!g1) conti.senzaGruppo++; else if (!p1) conti.senzaPosto++; else conti.sistemati++;
+      const nota = [gNo && 'gruppo ' + g0, pNo && 'posto ' + p0].filter(Boolean).join(', ');
+      const extra = { gruppo: g1 };
+      if (uguali(p0, p1) && o.mobile) { extra.mobile = o.mobile; extra.parte = o.parte || ''; }
+      eventiNuovi.push(CP.nuovoEvento('corretto', o.id, o.nome, uguali(p0, p1) ? o.zona : p1 || CP.ZONA_VUOTA, 'a mano', 'era: ' + nota, ora, extra));
+    }
+    for (const v of vestiti()) if (sb('posti', postoVestito(v))) { // il gruppo di un vestito e' sempre Guardaroba
+      conti.senzaPosto++;
+      vestitiNuovi.push(Guardaroba.evento('modifica', v.id, { luogo: CP.ZONA_VUOTA }));
+      vestitiPrima.push([v.id, postoVestito(v)]);
+    }
+    const liste = {};
+    for (const [da, a] of [['gruppi', 'posti'], ['posti', 'gruppi']]) {
+      const arrivano = elenco(a).filter(v => sb(a, v));
+      liste[da] = elencoSalvato(da).filter(v => !sb(da, v));
+      for (const v of arrivano) if (!liste[da].some(x => uguali(x, v))) liste[da].push(v);
+    }
+    return { eventiNuovi, vestitiNuovi, vestitiPrima, conti, liste };
+  }
+  function disegnaScambia() {
+    for (const [quale, box] of [['gruppi', $('sGruppi')], ['posti', $('sPosti')]]) {
+      box.innerHTML = '';
+      for (const nome of elenco(quale)) {
+        if (eGuardaroba(nome)) continue; // gruppo fisso dei vestiti: non si scambia
+        const r = el('label', 'riga sriga'), c = el('input'); c.type = 'checkbox'; c.checked = spuntati[quale].has(norm(nome)); c.dataset.nome = nome;
+        c.onchange = () => { if (c.checked) spuntati[quale].add(norm(nome)); else spuntati[quale].delete(norm(nome)); anteprimaScambio(); };
+        const n = quanti(quale, nome);
+        r.append(c, el('b', '', nome), el('span', 'num', n + (n === 1 ? ' cosa' : ' cose')));
+        box.appendChild(r);
+      }
+    }
+    anteprimaScambio();
+  }
+  function anteprimaScambio() {
+    const n = spuntati.gruppi.size + spuntati.posti.size;
+    $('sBarra').hidden = !n;
+    if (!n) return;
+    const c = calcolaScambio().conti, pezzi = [];
+    if (c.sistemati) pezzi.push(c.sistemati + (c.sistemati === 1 ? ' cosa va' : ' cose vanno') + ' a posto');
+    if (c.senzaGruppo) pezzi.push(c.senzaGruppo + (c.senzaGruppo === 1 ? ' resta' : ' restano') + ' senza gruppo');
+    if (c.senzaPosto) pezzi.push(c.senzaPosto + (c.senzaPosto === 1 ? ' resta' : ' restano') + ' senza posto');
+    $('sAnteprima').textContent = pezzi.length ? pezzi.join(', ') + '. Non si cancella niente.' : 'Dentro non c\'è ancora niente: cambia solo la lista.';
+    $('sSposta').textContent = 'Sposta ' + (n === 1 ? '1 nome' : n + ' nomi');
+  }
+  $('sSposta').onclick = async () => {
+    if (occupato || !(spuntati.gruppi.size + spuntati.posti.size)) return;
+    occupato = true;
+    try {
+      await ricarica();
+      const prima = fotoMemoria(), listePrima = { gruppi: elencoSalvato('gruppi'), posti: elencoSalvato('posti') }, s = calcolaScambio();
+      const ultimoPrima = Object.assign({}, ultimo);
+      await Dati.aggiungiInsieme({ eventi: s.eventiNuovi, vestiti: s.vestitiNuovi, layout: [rigaElenco('gruppi', s.liste.gruppi), rigaElenco('posti', s.liste.posti)] });
+      if (spuntati.gruppi.has(norm(ultimo.gruppo))) ultimo.gruppo = '';
+      if (spuntati.posti.has(norm(ultimo.posto))) ultimo.posto = '';
+      ricordaUltimo();
+      spuntati.gruppi.clear(); spuntati.posti.clear();
+      apri('elenchi', true);
+      Avviso.mostra('Spostati. Gli oggetti ci sono tutti.', async () => {
+        await Dati.aggiungiInsieme({ layout: [rigaElenco('gruppi', listePrima.gruppi), rigaElenco('posti', listePrima.posti)], vestiti: s.vestitiPrima.map(([id, luogo]) => Guardaroba.evento('modifica', id, { luogo })) });
+        await rimettiOggetti(prima, s.eventiNuovi.map(e => e.oggetto));
+        ultimo = ultimoPrima; ricordaUltimo();
+        if (corrente === 'elenchi') disegnaElenchi(); else await aggiorna();
+      });
+    } catch (e) { Misura.errore('scambia'); $('sAnteprima').textContent = e.message; }
+    finally { occupato = false; }
+  };
+  async function caricaScambia() {
+    spuntati.gruppi.clear(); spuntati.posti.clear();
+    try { await ricarica(); disegnaScambia(); } catch (e) { messaggio($('sGruppi'), e.message); }
+  }
+
+  // ---------- DA COMPLETARE: cose senza gruppo o senza posto, sistemate anche tante insieme
+  const incomplete = () => tutto().filter(x => x.gruppo === SENZA_GRUPPO || x.posto === SENZA_POSTO);
+  function tastoCompleta(box) {
+    box.innerHTML = '';
+    const lista = incomplete();
+    if (!lista.length) return;
+    const b = el('button', 'gpersi'); b.dataset.pag = 'completa'; b.dataset.t = 'da-completare';
+    b.append(el('b', '', 'Da completare: ' + lista.length), el('span', '', 'Senza gruppo o senza posto. Tocca per sistemarle.'));
+    box.appendChild(b);
+  }
+  let scelte = new Set(), metto = { gruppo: '', posto: '' };
+  // Si riempie solo quello che manca: un gruppo o un posto gia' scritto non si tocca.
+  const manca = x => ({ gruppo: x.gruppo === SENZA_GRUPPO ? metto.gruppo : '', posto: x.posto === SENZA_POSTO ? metto.posto : '' });
+  function disegnaCompleta() {
+    const lista = incomplete().sort((a, b) => perNome(a.nome, b.nome));
+    scelte = new Set(lista.filter(x => scelte.has(x.id)).map(x => x.id));
+    $('cVuoto').innerHTML = ''; $('cTutto').hidden = !lista.length;
+    if (!lista.length) { statoVuoto($('cVuoto'), '✅', 'Tutto ha un gruppo e un posto.', 'Vedi i miei oggetti', () => { $('cerca').value = ''; apri('dove'); }); return; }
+    const tutte = scelte.size === lista.length;
+    $('cTutti').textContent = tutte ? 'Togli la scelta' : 'Scegli tutte (' + lista.length + ')';
+    $('cTutti').onclick = () => { scelte = new Set(tutte ? [] : lista.map(x => x.id)); disegnaCompleta(); };
+    const box = $('cElenco'); box.innerHTML = '';
+    for (const x of lista) {
+      const r = el('label', 'riga sriga'), c = el('input'), t = el('div', 'gtesto'); c.type = 'checkbox'; c.checked = scelte.has(x.id);
+      c.onchange = () => { if (c.checked) scelte.add(x.id); else scelte.delete(x.id); disegnaCompleta(); };
+      // cosa c'era scritto prima dello scambio: aiuta a ricordare dove va
+      const note = eventi.filter(e => e.oggetto === x.id && String(e.nota || '').startsWith('era: ')).map(e => e.nota.slice(5));
+      const era = note.length ? ' · era: ' + Array.from(new Set(note)).join(', ') : '';
+      t.append(el('div', 'oggetto', x.nome), el('div', 'info', x.gruppo + ' · ' + x.posto + era));
+      r.append(c, t); box.appendChild(r);
+    }
+    scelta($('cGruppi'), 'gruppi', metto.gruppo, v => { metto.gruppo = metto.gruppo === v ? '' : v; disegnaCompleta(); }, { senzaGuardaroba: true });
+    scelta($('cPosti'), 'posti', metto.posto, v => { metto.posto = metto.posto === v ? '' : v; disegnaCompleta(); });
+    const n = lista.filter(x => scelte.has(x.id) && (manca(x).gruppo || manca(x).posto)).length;
+    $('cBarra').hidden = !(scelte.size && (metto.gruppo || metto.posto));
+    $('cSalva').disabled = !n;
+    $('cSalva').textContent = !n ? 'Quello che manca è altro' : 'Metti ' + n + ' in ' + [metto.gruppo, metto.posto].filter(Boolean).join(' · ');
+  }
+  $('cSalva').onclick = async () => {
+    if (occupato) return;
+    occupato = true;
+    try {
+      await ricarica();
+      const prima = fotoMemoria(), ev = [], ves = [], vesPrima = [];
+      for (const x of incomplete()) {
+        if (!scelte.has(x.id)) continue;
+        const m = manca(x);
+        if (!m.gruppo && !m.posto) continue;
+        if (x.che === 'vestito') { ves.push(Guardaroba.evento('modifica', x.id, { luogo: m.posto })); vesPrima.push(x.id); continue; }
+        const extra = { gruppo: m.gruppo || valoreOggetto(x.o, 'gruppi') };
+        if (!m.posto && x.o.mobile) { extra.mobile = x.o.mobile; extra.parte = x.o.parte || ''; }
+        ev.push(CP.nuovoEvento(m.posto ? 'spostato' : 'corretto', x.id, x.o.nome, m.posto || x.o.zona, 'a mano', '', undefined, extra));
+      }
+      if (!ev.length && !ves.length) return;
+      await Dati.aggiungiInsieme({ eventi: ev, vestiti: ves });
+      scelte.clear(); metto = { gruppo: '', posto: '' };
+      await ricarica(); disegnaCompleta(); window.scrollTo(0, 0);
+      const n = ev.length + ves.length;
+      Avviso.mostra(n === 1 ? 'Sistemata 1 cosa' : 'Sistemate ' + n + ' cose', async () => {
+        if (vesPrima.length) await Dati.aggiungiVestiti(vesPrima.map(id => Guardaroba.evento('modifica', id, { luogo: CP.ZONA_VUOTA })));
+        await rimettiOggetti(prima, ev.map(e => e.oggetto));
+        if (corrente === 'completa') disegnaCompleta(); else await aggiorna();
+      });
+    } catch (e) { Misura.errore('completa'); Avviso.mostra(e.message); }
+    finally { occupato = false; }
+  };
+  async function caricaCompleta() {
+    scelte.clear(); metto = { gruppo: '', posto: '' };
+    try { await ricarica(); disegnaCompleta(); } catch (e) { messaggio($('cVuoto'), e.message); }
+  }
+
+  g.Catalogo = { caricaScambia, caricaCompleta, carica, caricaAggiungi, caricaElenchi, apriAggiungi, aggiorna, elenco, scelta, tutto, postoVestito, GUARDAROBA };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

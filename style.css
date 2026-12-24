@@ -302,3 +302,12 @@ li.vestito.p-perso{border-left-color:var(--ye)!important}
 #p-elenchi .riga{overflow-wrap:anywhere}
 #p-elenchi .riga span{flex:none;font-size:16px}
 #p-elenchi .riga:disabled{opacity:.6}
+
+/* ===== v2.2.0: gruppi e posti scambiati, da completare ===== */
+.sriga{justify-content:flex-start;gap:12px;cursor:pointer;padding:8px 14px}
+.sriga input{width:24px;height:24px;flex:none;accent-color:var(--ac)}
+.sriga b{flex:1;min-width:0;overflow-wrap:anywhere}
+.sriga span{flex:none;font-size:14px!important}
+#p-scambia.attiva,#p-completa.attiva{padding-bottom:170px}
+.gblocco .pri{width:100%;margin-top:6px;overflow-wrap:anywhere}
+#cTutti{margin-bottom:8px}

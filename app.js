@@ -1,10 +1,14 @@
 'use strict';
 // Camera Perfetta (app installabile). Tutto sta sul telefono: memoria, storico, piano.
 // Le foto e i vocali vanno solo a Gemini e non vengono salvati.
-const VERSIONE = '2.1.0';
+const VERSIONE = '2.2.0';
 window.CP_VERSIONE = VERSIONE;
 
 const NOVITA = [
+  { ver: '2.2.0', voci: [
+    'Un gruppo è finito tra i posti, o un posto tra i gruppi? Aggiungi oggetti › Cambia gruppi e posti › «Ho scambiato gruppi e posti»: li spunti e l\'app li sposta, oggetti compresi.',
+    '«Da completare» mostra le cose senza gruppo o senza posto: ne scegli tante e le sistemi insieme.'
+  ] },
   { ver: '2.1.0', voci: [
     'In Home c\'è «Aggiungi oggetti»: scrivi il nome, scegli gruppo e posto, Salva. Gruppo e posto restano scelti per il prossimo.',
     'In «I miei oggetti» li vedi per gruppo o per posto. «Cerca» trova nome, gruppo e posto.',
@@ -153,11 +157,11 @@ const icone = {
 // [titolo, voce della barra da accendere]
 const PAGINE = {
   home: ['Dov\'è?', 'home'], guardaroba: ['Guardaroba', 'guardaroba'], stanza: ['Stanza', 'stanza'], altro: ['Altro', 'altro'],
-  dove: ['I miei oggetti', 'home'], aggiungi: ['Aggiungi oggetti', 'home'], elenchi: ['Gruppi e posti', 'home'], foto: ['Fai una foto', 'home'], voce: ['Ho spostato', 'home'], piano: ['Metti in ordine', 'home'],
+  dove: ['I miei oggetti', 'home'], aggiungi: ['Aggiungi oggetti', 'home'], elenchi: ['Gruppi e posti', 'home'], scambia: ['Gruppi e posti scambiati', 'home'], completa: ['Da completare', 'home'], foto: ['Fai una foto', 'home'], voce: ['Ho spostato', 'home'], piano: ['Metti in ordine', 'home'],
   storico: ['Storico e copia', 'altro'], impostazioni: ['Impostazioni', 'altro'], installa: ['Installa', 'altro'], novita: ['Novità', 'altro'], ricomincia: ['Ricomincia da capo', 'altro']
 };
 const PRINCIPALI = ['home', 'guardaroba', 'stanza', 'altro'];
-const PADRE = { dove: 'home', aggiungi: 'home', elenchi: 'aggiungi', foto: 'home', voce: 'home', piano: 'home', storico: 'altro', impostazioni: 'altro', installa: 'altro', novita: 'altro', ricomincia: 'altro' };
+const PADRE = { dove: 'home', aggiungi: 'home', elenchi: 'aggiungi', scambia: 'elenchi', completa: 'dove', foto: 'home', voce: 'home', piano: 'home', storico: 'altro', impostazioni: 'altro', installa: 'altro', novita: 'altro', ricomincia: 'altro' };
 const AZIONI = ['aggiungi', 'foto', 'voce', 'piano', 'impostazioni', 'storico', 'ricomincia']; // schermate dove si «fa» qualcosa (per la misura)
 for (const [id, nome] of [['home', 'Home'], ['guardaroba', 'Guardaroba'], ['stanza', 'Stanza'], ['altro', 'Altro']]) {
   const t = el('button', 'tab'); t.dataset.pag = id; t.dataset.t = 'barra-' + id;
@@ -190,6 +194,8 @@ function apri(pag, senzaImpilare) {
   if (pag === 'dove') Catalogo.carica();
   if (pag === 'aggiungi') Catalogo.caricaAggiungi();
   if (pag === 'elenchi') Catalogo.caricaElenchi();
+  if (pag === 'scambia') Catalogo.caricaScambia();
+  if (pag === 'completa') Catalogo.caricaCompleta();
   if (pag === 'stanza') Stanza.carica();
   if (pag === 'guardaroba') Guardaroba.carica();
   if (pag === 'piano') caricaPiano();

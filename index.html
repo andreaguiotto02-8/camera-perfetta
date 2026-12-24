@@ -50,6 +50,7 @@
   <section class="pagina" id="p-dove">
     <input type="text" id="cerca" placeholder="Cerca nome, gruppo o posto" aria-label="Cerca per nome, gruppo o posto" autocomplete="off">
     <div id="oVista" class="seg scegli"></div>
+    <div id="oCompleta"></div>
     <div id="elenco"></div>
     <button class="pri fab" id="oNuovo">Aggiungi oggetti</button>
   </section>
@@ -75,6 +76,8 @@
   <!-- GRUPPI E POSTI -->
   <section class="pagina" id="p-elenchi">
     <p class="sotto">Tocca un nome per cambiarlo o toglierlo. Gli oggetti restano sempre.</p>
+    <div id="eCompleta"></div>
+    <button class="riga" data-pag="scambia" data-t="elenchi-scambia">Ho scambiato gruppi e posti<span>›</span></button>
     <h2>Gruppi</h2>
     <div id="eGruppi"></div>
     <h2>Posti</h2>
@@ -99,6 +102,34 @@
     </details>
     <button class="pri fab" id="gNuovo">Aggiungi un vestito</button>
     <div id="gBlocco" class="gblocco" hidden></div>
+  </section>
+
+  <!-- GRUPPI E POSTI SCAMBIATI -->
+  <section class="pagina" id="p-scambia">
+    <p class="sotto">Spunta tutti i nomi finiti nella lista sbagliata, poi tocca «Sposta».</p>
+    <h2>Sono posti, non gruppi</h2>
+    <div id="sGruppi"></div>
+    <h2>Sono gruppi, non posti</h2>
+    <div id="sPosti"></div>
+    <div id="sBarra" class="gblocco" hidden>
+      <p class="nota" id="sAnteprima" role="status"></p>
+      <button class="pri grande" id="sSposta">Sposta</button>
+    </div>
+  </section>
+
+  <!-- DA COMPLETARE: cose senza gruppo o senza posto -->
+  <section class="pagina" id="p-completa">
+    <div id="cVuoto"></div>
+    <div id="cTutto">
+      <p class="sotto">Scegli le cose, poi il gruppo o il posto che manca.</p>
+      <button id="cTutti">Scegli tutte</button>
+      <div id="cElenco"></div>
+      <h3>Gruppo</h3>
+      <div id="cGruppi"></div>
+      <h3>Posto</h3>
+      <div id="cPosti"></div>
+      <div id="cBarra" class="gblocco" hidden><button class="pri grande" id="cSalva">Salva</button></div>
+    </div>
   </section>
 
   <!-- STANZA (pianta dall'alto, mobili, cosa c'e' dentro) -->
