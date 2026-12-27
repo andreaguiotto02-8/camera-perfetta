@@ -224,6 +224,7 @@
       if (eGuardaroba(opz.gruppo) && !eGuardaroba(ultimo.gruppo)) ultimo.posto = elenco('posti').find(p => uguali(p, 'Armadio')) || ultimo.posto;
       ultimo.gruppo = opz.gruppo; ricordaUltimo();
     }
+    if (opz.posto) { ultimo.posto = elenco('posti').find(p => uguali(p, opz.posto)) || ultimo.posto; ricordaUltimo(); }
     if (opz.nome) $('aNome').value = pulisci(opz.nome);
     apri('aggiungi');
   }
@@ -298,6 +299,7 @@
   async function aggiorna() {
     if (corrente === 'dove') await carica();
     else if (corrente === 'aggiungi') { await ricarica(); disegnaAppena(); }
+    else if (corrente === 'etichetta') await Etichette.caricaScheda();
   }
   $('cerca').addEventListener('input', disegna);
   $('oNuovo').onclick = () => apriAggiungi();
@@ -372,14 +374,15 @@
       const n = uguali(v, vecchio) ? nuovo : v;
       if (n && !voci.some(x => uguali(x, n))) voci.push(n);
     }
-    await Dati.aggiungiInsieme({ eventi: righe, vestiti: righeV, layout: [rigaElenco(quale, voci)] });
+    const righeNumero = quale === 'posti' ? Etichette.righeRinomina(vecchio, nuovo) : []; // il numero dell'etichetta segue il posto
+    await Dati.aggiungiInsieme({ eventi: righe, vestiti: righeV, layout: [rigaElenco(quale, voci)].concat(righeNumero) });
     const campo = quale === 'gruppi' ? 'gruppo' : 'posto';
     const sceltoPrima = ultimo[campo];
     if (uguali(ultimo[campo], vecchio)) { ultimo[campo] = nuovo; ricordaUltimo(); }
     inModifica = '';
     await ricarica(); disegnaElenchi();
     Avviso.mostra(nuovo ? 'Salvato: ' + nuovo : 'Tolto: ' + vecchio, async () => {
-      await Dati.aggiungiInsieme({ layout: [rigaElenco(quale, elencoPrima)], vestiti: ves.length && !stessoNome ? ves.map(v => Guardaroba.evento('modifica', v.id, { luogo: postoVestito(v) })) : [] });
+      await Dati.aggiungiInsieme({ layout: [rigaElenco(quale, elencoPrima)].concat(righeNumero.length ? Etichette.righeRinomina(nuovo, vecchio) : []), vestiti: ves.length && !stessoNome ? ves.map(v => Guardaroba.evento('modifica', v.id, { luogo: postoVestito(v) })) : [] });
       await rimettiOggetti(prima, righe.map(r => r.oggetto));
       ultimo[campo] = sceltoPrima; ricordaUltimo();
       if (corrente === 'elenchi') disegnaElenchi(); else await aggiorna();
@@ -589,5 +592,5 @@
     try { await ricarica(); disegnaCompleta(); } catch (e) { messaggio($('cVuoto'), e.message); }
   }
 
-  g.Catalogo = { caricaScambia, caricaCompleta, carica, caricaAggiungi, caricaElenchi, apriAggiungi, aggiorna, elenco, scelta, tutto, postoVestito, GUARDAROBA };
+  g.Catalogo = { caricaScambia, caricaCompleta, carica, caricaAggiungi, caricaElenchi, apriAggiungi, aggiorna, elenco, scelta, tutto, riga, postoVestito, GUARDAROBA };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
