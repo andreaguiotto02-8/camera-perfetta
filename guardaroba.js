@@ -7,7 +7,7 @@
 (function (g) {
   const TIPI = ['Maglia', 'Pantaloni', 'Felpa', 'Giacca', 'Scarpe', 'Maglione', 'Camicia', 'Pantaloncini', 'Intimo e calze', 'Accessorio', 'Altro'];
   // chiave, nome intero, nome corto (sulla riga)
-  const POSTI = [['armadio', 'Nell\'armadio', 'Armadio'], ['lavare', 'A lavare', 'A lavare'], ['perso', 'Non so dove sia', 'Non so']];
+  const POSTI = [['armadio', 'Al suo posto', 'A posto'], ['lavare', 'A lavare', 'A lavare'], ['perso', 'Non so dove sia', 'Non so']];
   const nomePosto = k => (POSTI.find(p => p[0] === k) || POSTI[0])[1];
   const eEsempio = id => String(id).startsWith('esempio-');
 
@@ -27,12 +27,13 @@
     for (const [e] of inOrdine) {
       let v = m.get(e.vestito);
       if (e.tipo === 'nuovo') {
-        if (!v) m.set(e.vestito, v = { id: e.vestito, nome: '', categoria: 'Altro', situazione: 'armadio', foto: '', presente: true, aggiornato: e.quando });
+        if (!v) m.set(e.vestito, v = { id: e.vestito, nome: '', categoria: 'Altro', situazione: 'armadio', luogo: '', foto: '', presente: true, aggiornato: e.quando });
       }
       if (!v) continue;
       if (e.nome) v.nome = String(e.nome);
       if (e.categoria) v.categoria = String(e.categoria);
       if (e.situazione && POSTI.some(p => p[0] === e.situazione)) v.situazione = e.situazione;
+      if (e.luogo) v.luogo = String(e.luogo); // dove sta quando e' a posto: scritto da Otto, se manca e' l'armadio
       if (typeof e.foto === 'string' && (e.foto || e.tipo === 'modifica')) v.foto = e.foto;
       if (e.tipo === 'tolto') v.presente = false;
       if (e.tipo === 'ripristinato') v.presente = true;
@@ -57,7 +58,7 @@
     };
   }
 
-  g.Guardaroba = { TIPI, POSTI, calcola, esempi, mancanti, eEsempio, carica };
+  g.Guardaroba = { TIPI, POSTI, calcola, esempi, mancanti, eEsempio, evento, carica, modifica };
 
   // ---------- schermo
   let eventi = [], vestiti = [], foto = new Map();
@@ -85,6 +86,12 @@
     await leggi();
     disegna();
     mostraAvvisi();
+    if (corrente !== 'guardaroba') await Catalogo.aggiorna(); // scheda aperta da «I miei oggetti»
+  }
+  // Apre la scheda di un vestito da un'altra pagina.
+  async function modifica(id) {
+    try { await ricarica(); await leggi(); const v = vestiti.find(x => x.id === id); if (v) apriScheda(v); }
+    catch (e) { avvisa(e.message); }
   }
 
   // Avviso piccolo in basso, con "Annulla".
@@ -116,7 +123,7 @@
     const li = el('li', 'vestito p-' + v.situazione);
     const testa = el('div', 'gtesta');
     const testo = el('div', 'gtesto');
-    testo.append(el('div', 'oggetto', v.nome), el('div', 'info', v.categoria + (eEsempio(v.id) ? ' · esempio' : '')));
+    testo.append(el('div', 'oggetto', v.nome), el('div', 'info', v.categoria + ' · ' + (postoDi(v) || 'Da sistemare') + (eEsempio(v.id) ? ' · esempio' : '')));
     if (scelti) {
       const cb = el('input'); cb.type = 'checkbox'; cb.checked = scelti.has(v.id); cb.setAttribute('aria-label', v.nome);
       testo.appendChild(el('div', 'info', nomePosto(v.situazione)));
@@ -142,6 +149,7 @@
   }
   function elenco(lista) { const ul = el('ul', 'l'); lista.forEach(v => ul.appendChild(riga(v))); return ul; }
 
+  const postoDi = v => { const p = Catalogo.postoVestito(v); return p && (Catalogo.elenco('posti').find(x => norm(x) === norm(p)) || p); };
   const perNome = (a, b) => a.nome.localeCompare(b.nome, 'it');
 
   // I vestiti che si vedono adesso (scheda o ricerca, piu' filtro per tipo).
@@ -150,7 +158,7 @@
     const tipo = $('gTipo').value;
     const parole = domanda.split(/\s+/).filter(Boolean);
     return vestiti.filter(v => (!tipo || v.categoria === tipo) &&
-      (parole.length ? parole.every(p => v.nome.toLowerCase().includes(p)) : v.situazione === posto)).sort(perNome);
+      (parole.length ? parole.every(p => (v.nome + ' ' + v.categoria + ' ' + postoDi(v)).toLowerCase().includes(p)) : v.situazione === posto)).sort(perNome);
   }
 
   function disegna() {
@@ -216,8 +224,11 @@
         const s = el('button', '', 'Seleziona'); s.id = 'gSeleziona';
         s.onclick = () => { scelti = new Set(); disegna(); };
         az.appendChild(s);
+        const molti = el('button', '', 'Aggiungine tanti di fila'); molti.id = 'gMolti';
+        molti.onclick = () => Catalogo.apriAggiungi({ gruppo: Catalogo.GUARDAROBA });
+        az.appendChild(molti);
         if (posto === 'lavare' && !cercando && lista.length) {
-          const l = el('button', 'ok', 'Tutto lavato: nell\'armadio (' + lista.length + ')'); l.id = 'gLavati';
+          const l = el('button', 'ok', 'Tutto lavato: a posto (' + lista.length + ')'); l.id = 'gLavati';
           l.onclick = () => sposta(lista, 'armadio');
           az.appendChild(l);
         }
@@ -228,7 +239,7 @@
     if (lista.length) box.appendChild(elenco(lista));
     else {
       const c = el('div', 'scheda-vuota');
-      c.appendChild(el('p', '', cercando ? 'Nessun vestito con questo nome. Controlla le lettere o aggiungilo.' : $('gTipo').value ? 'Nessun vestito di questo tipo qui. Cambia il tipo o aggiungine uno.' : 'Qui non c\'è niente. Sposta un vestito qui, o aggiungine uno.'));
+      c.appendChild(el('p', '', cercando ? 'Nessun vestito trovato. Controlla le lettere o aggiungilo.' : $('gTipo').value ? 'Nessun vestito di questo tipo qui. Cambia il tipo o aggiungine uno.' : 'Qui non c\'è niente. Sposta un vestito qui, o aggiungine uno.'));
       const b = el('button', '', 'Aggiungi un vestito'); b.id = 'gVuotoAggiungi'; b.onclick = () => apriScheda(null);
       c.appendChild(b); box.appendChild(c);
     }
@@ -279,7 +290,9 @@
       b.onclick = () => { scheda.posto = k; disegnaScelte(); };
       s.appendChild(b);
     }
+    Catalogo.scelta($('gfLuogo'), 'posti', scheda.luogo, v => { if (scheda) { scheda.luogo = v; disegnaScelte(); } });
   }
+  let ultimoLuogo = 'Armadio'; // resta scelto con «Salva e un altro»
   function mostraAnteprima() {
     const src = scheda.nuovaFoto || (scheda.v && foto.get(scheda.v.foto)) || '';
     const i = $('gfAnteprima');
@@ -288,7 +301,7 @@
   }
 
   function apriScheda(v) {
-    scheda = { v: v || null, nuovaFoto: '', tipo: v ? v.categoria : '', posto: v ? v.situazione : 'armadio', giro: 0, toccatoNome: !!v, toccatoTipo: !!v };
+    scheda = { v: v || null, nuovaFoto: '', tipo: v ? v.categoria : '', posto: v ? v.situazione : 'armadio', luogo: v ? postoDi(v) : ultimoLuogo, giro: 0, toccatoNome: !!v, toccatoTipo: !!v };
     $('gfTitolo').textContent = v ? 'Modifica vestito' : 'Nuovo vestito';
     $('gfNome').value = v ? v.nome : '';
     $('gfEsito').textContent = '';
@@ -358,18 +371,20 @@
     try {
       const nome = $('gfNome').value.trim() || (mia.v ? mia.v.nome : nomeAutomatico(mia.tipo));
       const nuove = mia.nuovaFoto ? [{ id: 'f-' + CP.nuovoId(), dati: mia.nuovaFoto }] : [];
-      const campi = { nome, categoria: mia.tipo, situazione: mia.posto, foto: nuove.length ? nuove[0].id : (mia.v ? mia.v.foto : '') };
+      const campi = { nome, categoria: mia.tipo, situazione: mia.posto, luogo: mia.luogo || CP.ZONA_VUOTA, foto: nuove.length ? nuove[0].id : (mia.v ? mia.v.foto : '') };
       const v = mia.v;
       let annullaSalva = null;
+      const altroLuogo = v && norm(mia.luogo) !== norm(postoDi(v));
       if (!v) {
         const nuovo = evento('nuovo', CP.nuovoId(), campi);
+        ultimoLuogo = mia.luogo;
         await scrivi([nuovo], nuove);
         annullaSalva = () => scrivi([evento('tolto', nuovo.vestito)]);
         posto = mia.posto; $('gCerca').value = ''; $('gTipo').value = ''; disegna();
-      } else if (nome !== v.nome || mia.tipo !== v.categoria || nuove.length || mia.posto !== v.situazione) {
-        annullaSalva = () => scrivi([evento('modifica', v.id, { nome: v.nome, categoria: v.categoria, foto: v.foto }), evento('stato', v.id, { situazione: v.situazione })]);
+      } else if (nome !== v.nome || mia.tipo !== v.categoria || nuove.length || altroLuogo || mia.posto !== v.situazione) {
+        annullaSalva = () => scrivi([evento('modifica', v.id, { nome: v.nome, categoria: v.categoria, luogo: postoDi(v) || CP.ZONA_VUOTA, foto: v.foto }), evento('stato', v.id, { situazione: v.situazione })]);
         const righe = [];
-        if (nome !== v.nome || mia.tipo !== v.categoria || nuove.length) righe.push(evento('modifica', v.id, { nome, categoria: mia.tipo, foto: campi.foto }));
+        if (nome !== v.nome || mia.tipo !== v.categoria || nuove.length || altroLuogo) righe.push(evento('modifica', v.id, { nome, categoria: mia.tipo, luogo: campi.luogo, foto: campi.foto }));
         if (mia.posto !== v.situazione) righe.push(evento('stato', v.id, { situazione: mia.posto }));
         await scrivi(righe, nuove);
       }
