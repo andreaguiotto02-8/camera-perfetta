@@ -32,9 +32,10 @@
   // Ricerca di "Dov'e'?": vale anche la domanda dettata ("dove sono le chiavi?").
   const PAROLE_VUOTE = new Set(('dov dove è sono sta stanno si trova trovo finito finita finiti finite ho messo messa messi messe ' +
     'il lo la i gli le l un uno una mio mia miei mie').split(' '));
+  const piatto = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); // «caffe» trova «caffè»
   function cerca(oggetti, domanda) {
     const parole = String(domanda || '').toLowerCase().split(/[\s'’.,;:!?"«»]+/).filter(p => p && !PAROLE_VUOTE.has(p));
-    return oggetti.filter(o => { const t = (o.nome + ' ' + o.zona).toLowerCase(); return parole.every(p => t.includes(p)); });
+    return oggetti.filter(o => { const t = piatto(o.nome + ' ' + o.zona + ' ' + (o.gruppo || '')); return parole.every(p => t.includes(piatto(p))); });
   }
 
   // Zona "come la dice Otto": senza "sul / nel / in" e senza articolo.
@@ -56,6 +57,9 @@
 
   // Se la zona e' gia' nota (scritta in modo uguale) si usa la stessa grafia.
   function zonaCanonica(zona, note) {
+    // un posto scritto da Otto vale per intero («Cassetto a destra» non diventa «cassetto»)
+    const intera = normalizza(zona);
+    for (const n of note || []) if (intera && normalizza(n) === intera) return n;
     const z = pulisciZona(zona);
     if (!z) return '';
     for (const n of note || []) if (pulisciZona(n) === z) return n;
@@ -71,9 +75,10 @@
       const id = String(e.oggetto || '');
       if (!id) continue;
       if (!mappa.has(id)) mappa.set(id, { id, nome: '', zona: '', presente: true, aggiornato: '', fonte: '', spostamenti: 0, dal: String(e.quando || ''),
-        mobile: '', parte: '', stato: '', dest: null, confermatoButta: '' });
+        mobile: '', parte: '', gruppo: '', stato: '', dest: null, confermatoButta: '' });
       const o = mappa.get(id);
       if (e.nome) o.nome = String(e.nome);
+      if (e.gruppo !== undefined) o.gruppo = String(e.gruppo); // chi non ne parla (foto, voce, piano) non lo tocca
       if (e.tipo === 'stato') { // cambia solo "tieni / sposta / butta": non muove niente e non rimette in elenco
         applicaStato(o, e);
         o.aggiornato = String(e.quando || '');
@@ -117,9 +122,9 @@
   }
 
   // Registra una lista di {id?, nome, zona}. Restituisce SOLO gli eventi nuovi da aggiungere in coda + l'esito.
-  function ricorda(eventi, voci, fonte, nota, ora) {
+  function ricorda(eventi, voci, fonte, nota, ora, altreZone) {
     const stato = calcolaStato(eventi).map(o => Object.assign({}, o));
-    const zoneNote = Array.from(new Set(stato.filter(o => o.presente && o.zona).map(o => o.zona)));
+    const zoneNote = Array.from(new Set(stato.filter(o => o.presente && o.zona).map(o => o.zona).concat(altreZone || [])));
     const nuovi = [];
     const esito = { nuovi: 0, spostati: 0, corretti: 0, uguali: 0 };
     for (const v of voci || []) {
@@ -173,6 +178,7 @@
       // campi dei mobili e di tieni/sposta/butta: si copiano tali e quali, senza inventare nulla
       if (e.mobile) r.mobile = String(e.mobile);
       if (e.parte) r.parte = String(e.parte);
+      if (e.gruppo !== undefined) r.gruppo = String(e.gruppo);
       if (e.stato !== undefined) r.stato = String(e.stato);
       if (e.dest && typeof e.dest === 'object') r.dest = { mobile: String(e.dest.mobile || ''), parte: String(e.dest.parte || ''), testo: String(e.dest.testo || '') };
       if (e.confermato) r.confermato = String(e.confermato);
