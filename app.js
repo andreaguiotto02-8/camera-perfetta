@@ -1,10 +1,13 @@
 'use strict';
-// Camera Perfetta (app installabile). Tutto sta sul telefono: memoria, storico, piano.
+// Camera Perfetta (app installabile). Tutto sta sul telefono, con una copia automatica nell'archivio privato (archivio.js).
 // Le foto e i vocali vanno solo a Gemini e non vengono salvati.
-const VERSIONE = '2.3.0';
+const VERSIONE = '2.4.0';
 window.CP_VERSIONE = VERSIONE;
 
 const NOVITA = [
+  { ver: '2.4.0', voci: [
+    'La copia di sicurezza si fa da sola, nel tuo archivio privato. Se cambi telefono o si svuota Chrome, rimetti la chiave nella Centrale e qui torna tutto.'
+  ] },
   { ver: '2.3.0', voci: [
     'Altro › Etichette: un numero (S3) e un codice da inquadrare per ogni posto.',
     'In Home scrivi S3 e tocca Cerca.'
@@ -256,6 +259,7 @@ const inApp = () => (window.matchMedia && matchMedia('(display-mode: standalone)
 const eIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 function giorniDa(q) { const d = new Date(q); return isNaN(d) ? Infinity : (Date.now() - d.getTime()) / 86400000; }
 function copiaDaFare() {
+  if (copiaAutomatica()) return null;
   const ultima = Dati.ultimaCopiaScaricata();
   const tutti = eventi.concat(layout, armadio.filter(e => !(String(e.vestito).startsWith('esempio-') && e.tipo === 'nuovo')));
   const nuovi = ultima ? tutti.filter(e => String(e.quando) > ultima).length : tutti.length;
@@ -670,9 +674,32 @@ async function caricaStorico() {
     const ult = Dati.ultimaCopiaScaricata();
     $('statoCopia').textContent = (ult ? 'Ultima copia scaricata: ' + data(ult) + '.' : 'Non hai ancora scaricato nessuna copia.') +
       ' Copie del giorno dentro il telefono: ' + await Dati.numeroCopieGiorno() + '.';
+    mostraArchivio();
     $('condividiCopia').hidden = !(navigator.canShare && navigator.share);
   } catch (e) { messaggio($('eventi'), e.message); }
 }
+function mostraArchivio() {
+  const s = Archivio.stato(), u = Archivio.ultima(), fino = u ? ' Ultima: ' + data(u) + '.' : '';
+  $('statoArchivio').textContent = ({
+    nochiave: 'Copia automatica spenta: apri la Centrale su questo telefono e metti la sua chiave.',
+    chiavescaduta: 'Copia automatica ferma: la chiave della Centrale è scaduta.' + fino,
+    noaccesso: 'Copia automatica ferma: la chiave della Centrale non apre l\'archivio.' + fino,
+    rete: 'Copia automatica in attesa di internet.' + fino,
+    illeggibile: 'Copia automatica ferma: la copia nell\'archivio non si legge e non la tocco.' + fino,
+    bloccato: 'Copia automatica ferma per non perdere niente.' + fino
+  })[s] || (u ? 'Copia automatica attiva.' + fino : 'Copia automatica: la preparo...');
+}
+// Copia automatica riuscita da poco: il promemoria della copia a mano non serve.
+const copiaAutomatica = () => !!Archivio.ultima() && giorniDa(Archivio.ultima()) < 7;
+Archivio.alRitorno(async r => {
+  if (r.stato !== 'ok' && r.stato !== 'nochiave' && r.stato !== 'rete') Misura.errore('archivio');
+  if (r.rimesse) {
+    await ricarica();
+    Avviso.mostra('Ripresi i tuoi dati dalla copia automatica');
+    if (corrente === 'home' || corrente === 'storico') apri(corrente);
+  }
+  mostraArchivio(); mostraAvvisi();
+});
 async function fileCopia() {
   const c = await Dati.copiaCompleta(true);
   const nome = 'camera-perfetta-copia-' + CP.adesso().slice(0, 10) + '.json';
@@ -706,19 +733,8 @@ $('fileCopia').addEventListener('change', async () => {
   if (!file) return;
   try {
     const copia = JSON.parse(await file.text());
+    const { righe: rimesse, piano: pianoRimesso } = await Archivio.rimetti(copia);
     await ricarica();
-    const mancanti = CP.mancantiDaCopia(eventi, copia);
-    await Dati.aggiungiEventi(mancanti);
-    // pianta e mobili della copia: si aggiunge solo quello che manca (copie vecchie, senza mobili, vanno bene lo stesso)
-    const layoutPrima = await Dati.layout();
-    const layoutMancante = Mobili.mancantiLayout(layoutPrima, copia);
-    await Dati.aggiungiLayout(layoutMancante.concat(Mobili.riconciliaDopoRipristino(layoutPrima, layoutMancante)));
-    const g = Guardaroba.mancanti(await Dati.vestiti(), await Dati.fotoVestiti(), copia);
-    await Dati.aggiungiVestiti(g.eventi, g.foto);
-    let pianoRimesso = false;
-    if (copia.piano && Array.isArray(copia.piano.passi) && !(await Dati.leggiPiano())) { await Dati.salvaPiano(copia.piano); pianoRimesso = true; }
-    await ricarica();
-    const rimesse = mancanti.length + layoutMancante.length + g.eventi.length;
     messaggio($('esitoCopia'), rimesse ? 'Fatto: rimesse ' + rimesse + ' righe che mancavano' + (pianoRimesso ? ' e il piano di riordino' : '') + '.'
       : 'Tutto era già al suo posto: non mancava niente.', true);
     Avviso.mostra(rimesse ? 'Rimesse ' + rimesse + ' righe' : 'Non mancava niente');
@@ -855,6 +871,7 @@ window.addEventListener('error', () => Misura.errore('js'));
   if (codiceQr && !giaToccata) Etichette.apriCodice(codiceQr).then(ok => { if (!ok) messaggio($('avvisoRiavvio'), 'Non trovo l\'etichetta ' + codiceQr + ' su questo telefono. Apri l\'app dalla sua icona e scrivi ' + codiceQr + ' in Home.'); });
   if (ripresa && !giaToccata) messaggio($('avvisoRiavvio'), 'Il telefono ha chiuso l\'app per liberare memoria. Riprova: ora la foto si fa dentro l\'app.');
   aggiornaPallino();
+  Archivio.sincronizza();
   if (primaApertura) mostraTutorial(0);   // al primo avvio: 3 schede, con «Salta»
 })();
 

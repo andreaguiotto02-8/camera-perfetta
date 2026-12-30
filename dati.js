@@ -3,7 +3,8 @@
  * Camera Perfetta - la memoria SUL TELEFONO (archivio del browser, solo di questa app).
  * LINEA ROSSA: gli eventi dello storico entrano solo con "add": qui dentro non c'e' nessun put/delete/clear
  * sullo storico. Prima della prima modifica di ogni giorno resta una copia intera del giorno (in 'copie').
- * Le foto non vengono mai salvate. Nessun dato va su internet tranne le foto/frasi mandate a Gemini.
+ * Escono dal telefono solo le foto/frasi mandate a Gemini e la copia automatica nell'archivio privato (archivio.js).
+ * Ogni scrittura riuscita avvisa g.Archivio.presto(), che manda la copia poco dopo.
  */
 (function (g) {
   const NOME_DB = 'camera-perfetta';
@@ -42,7 +43,7 @@
   }
 
   const richiesta = r => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
-  const fineTransazione = t => new Promise((ok, ko) => { t.oncomplete = () => ok(); t.onerror = () => ko(t.error); t.onabort = () => ko(t.error || new Error('annullato')); });
+  const fineTransazione = t => new Promise((ok, ko) => { t.oncomplete = () => { ok(); if (g.Archivio) g.Archivio.presto(); }; t.onerror = () => ko(t.error); t.onabort = () => ko(t.error || new Error('annullato')); });
 
   async function eventi() {
     const db = await apri();
@@ -157,6 +158,16 @@
     await fineTransazione(t);
   }
 
+  // Piani già finiti, da una copia: si aggiungono solo quelli che mancano.
+  async function rimettiPianiVecchi(lista) {
+    const chiave = p => (p.archiviato || '') + '|' + (p.creato || '');
+    const ci = new Set((await pianiVecchi()).map(chiave)), nuovi = (Array.isArray(lista) ? lista : []).filter(p => p && Array.isArray(p.passi) && !ci.has(chiave(p)));
+    if (!nuovi.length) return;
+    const t = (await apri()).transaction('pianiVecchi', 'readwrite');
+    for (const p of nuovi) t.objectStore('pianiVecchi').add(p);
+    await fineTransazione(t);
+  }
+
   // Aggiorna lo stato dei passi del piano senza archiviarlo come "vecchio".
   async function aggiornaPiano(piano) {
     const db = await apri();
@@ -184,16 +195,19 @@
   // stesso sito hanno archivi con altri nomi e non si toccano. Dentro c'erano anche le copie del giorno, quindi i dati
   // vecchi non tornano da soli: tornano solo se Otto rimette una copia scaricata.
   async function cancellaTutto() {
+    // La copia automatica di prima non deve tornare da sola: archivio.js, visto questo segno, la mette da parte.
+    const segno = v => { try { if (v) localStorage.setItem('cp-da-capo', v); else localStorage.removeItem('cp-da-capo'); } catch (e) {} };
+    segno(CP.adesso());
     if (dbPronto) { try { (await dbPronto).close(); } catch (e) {} dbPronto = null; }
     await new Promise((ok, ko) => {
       const r = indexedDB.deleteDatabase(NOME_DB);
       r.onsuccess = () => ok();
       r.onerror = () => ko(new Error('Non sono riuscito a cancellare. Chiudi e riapri l\'app, poi riprova.'));
       r.onblocked = () => ko(new Error('Camera Perfetta è aperta anche in un\'altra finestra: chiudila e riprova.'));
-    });
+    }).catch(e => { segno(''); throw e; });
     try { localStorage.removeItem(LS_COPIA); localStorage.removeItem('cp-ultimo'); } catch (e) {}
   }
 
-  g.Dati = { cancellaTutto, vestiti, fotoVestiti, aggiungiVestiti, eventi, layout, aggiungiLayout, aggiungiInsieme, leggiPiano, pianiVecchi, copiaCompleta, aggiungiEventi, salvaPiano, aggiornaPiano, numeroCopieGiorno,
+  g.Dati = { cancellaTutto, vestiti, fotoVestiti, aggiungiVestiti, eventi, layout, aggiungiLayout, aggiungiInsieme, leggiPiano, pianiVecchi, rimettiPianiVecchi, copiaCompleta, aggiungiEventi, salvaPiano, aggiornaPiano, numeroCopieGiorno,
     chiediMemoriaStabile, ultimaCopiaScaricata, segnaCopiaScaricata };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
